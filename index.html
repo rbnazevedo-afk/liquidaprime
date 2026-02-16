@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LiquidaPrime Outlet | Ofertas Relâmpago</title>
+    <meta name="description" content="Outlet Premium com descontos de até 70%. Envio imediato para todo o Brasil.">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; -webkit-font-smoothing: antialiased; }
+        .btn-press:active { transform: scale(0.95); }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .spinner { border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top: 3px solid #fff; width: 20px; height: 20px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .security-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: #64748b; background: #f1f5f9; padding: 4px 8px; border-radius: 4px; border: 1px solid #e2e8f0; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Header -->
+    <nav class="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 h-16 flex justify-between items-center">
+            <div class="flex items-center cursor-pointer" onclick="app.scrollTo('hero')">
+                <span class="text-2xl font-extrabold tracking-tighter text-slate-900">LIQUIDA<span class="text-orange-600">PRIME</span></span>
+            </div>
+            <button onclick="app.toggleCart()" class="relative p-2 text-slate-700 hover:text-orange-600 transition-colors btn-press">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
+                <span id="cart-count" class="absolute top-0 right-0 bg-orange-600 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm transform scale-0 transition-transform duration-200">0</span>
+            </button>
+        </div>
+    </nav>
+
+    <main class="flex-grow">
+        <!-- Hero -->
+        <section id="hero" class="bg-slate-900 text-white py-12 px-4 text-center relative overflow-hidden">
+            <div class="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]"></div>
+            <div class="relative z-10 max-w-3xl mx-auto">
+                <span class="inline-block py-1 px-3 rounded-full bg-orange-600 text-xs font-bold uppercase tracking-wider mb-4 animate-pulse">Ofertas Relâmpago ⚡</span>
+                <h1 class="text-4xl md:text-5xl font-extrabold mb-4 leading-tight">Queima de Estoque Premium</h1>
+                <p class="text-slate-300 text-lg mb-8 max-w-xl mx-auto">Produtos originais com até <span class="text-orange-400 font-bold">70% OFF</span>. Frete rápido e compra segura.</p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button onclick="app.scrollTo('products')" class="bg-white text-slate-900 px-8 py-3 rounded-lg font-bold text-lg hover:bg-orange-50 transition-colors shadow-lg btn-press">Ver Ofertas</button>
+                    <div class="flex items-center justify-center gap-2 text-xs text-slate-400"><span>🔒 Compra 100% Segura</span><span>•</span><span>📦 Envio em 24h</span></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Produtos -->
+        <section id="products" class="py-12 bg-slate-50">
+            <div class="max-w-6xl mx-auto px-4">
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
+                    <h2 class="text-2xl font-bold text-slate-900">Destaques da Semana</h2>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <select id="categoryFilter" class="w-full sm:w-48 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium focus:ring-2 focus:ring-orange-500 outline-none shadow-sm">
+                            <option value="all">Todas as Categorias</option>
+                            <option value="tenis">Tênis</option>
+                            <option value="eletronicos">Eletrônicos</option>
+                            <option value="roupas">Roupas</option>
+                            <option value="acessorios">Acessórios</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="product-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+                    <!-- JS preenche isto -->
+                </div>
+                <div id="loading-products" class="py-20 flex flex-col items-center justify-center text-slate-400">
+                    <div class="spinner border-slate-400 border-t-orange-600 mb-4"></div>
+                    <p class="text-sm">Conectando ao estoque...</p>
+                    <p class="text-xs mt-2 text-slate-300">(Se demorar, verifique a configuração do Firebase)</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-8">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-6">
+            <div class="text-center md:text-left">
+                <p class="font-bold text-slate-900">LiquidaPrime Outlet</p>
+                <p class="text-xs text-slate-500 mt-1">CNPJ: 00.000.000/0001-00</p>
+            </div>
+            <div class="flex gap-4">
+                <div class="security-badge">🔒 SSL Seguro</div>
+                <div class="security-badge">💳 PagSeguro</div>
+                <div class="security-badge">💠 Pix</div>
+            </div>
+            <button onclick="app.toggleAdmin()" class="text-xs text-slate-400 hover:text-orange-600 font-medium transition-colors">Área do Lojista</button>
+        </div>
+    </footer>
+
+    <!-- MODAIS -->
+    <!-- Carrinho -->
+    <div id="cart-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="app.toggleCart()"></div>
+        <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col transform transition-transform duration-300">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-white">
+                <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">Carrinho <span id="cart-total-badge" class="bg-orange-100 text-orange-700 text-xs px-2 py-0.5 rounded-full hidden">0</span></h2>
+                <button onclick="app.toggleCart()" class="text-slate-400 hover:text-slate-600 p-2 text-2xl leading-none">&times;</button>
+            </div>
+            <div id="cart-items" class="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50">
+                <div id="empty-cart" class="text-center py-10 flex flex-col items-center">
+                    <span class="text-4xl mb-3">🛒</span><p class="text-slate-500 text-sm">Seu carrinho está vazio.</p>
+                </div>
+            </div>
+            <div id="cart-ai-box" class="px-5 py-3 bg-indigo-50 border-t border-indigo-100 hidden">
+                <div class="flex gap-3"><span class="text-2xl">✨</span><div><p class="text-[10px] font-bold text-indigo-800 uppercase tracking-wide">Dica de Estilo</p><p id="ai-suggestion-text" class="text-xs text-indigo-900 leading-snug italic">Carregando sugestão...</p></div></div>
+            </div>
+            <div class="p-5 border-t border-slate-100 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+                <div class="flex justify-between items-end mb-4"><span class="text-sm text-slate-500">Subtotal</span><span id="cart-subtotal" class="text-xl font-extrabold text-slate-900">R$ 0,00</span></div>
+                <button onclick="app.openCheckout()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-lg shadow-md transition-all btn-press flex justify-center items-center gap-2"><span>Finalizar Compra</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkout -->
+    <div id="checkout-modal" class="fixed inset-0 z-[110] hidden overflow-y-auto">
+        <div class="flex min-h-screen items-center justify-center p-4">
+            <div class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm" onclick="app.closeCheckout()"></div>
+            <div class="relative bg-white w-full max-w-lg rounded-xl shadow-2xl overflow-hidden">
+                <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center"><h3 class="font-bold text-slate-800 text-lg">Finalizar Pedido</h3><button onclick="app.closeCheckout()" class="text-slate-400 hover:text-red-500 text-2xl leading-none">&times;</button></div>
+                <div class="p-6 space-y-6">
+                    <div><h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">1. Seus Dados</h4><input type="text" id="checkout-name" placeholder="Nome Completo" class="w-full p-3 bg-white border border-slate-300 rounded-lg text-sm"></div>
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">2. Endereço de Entrega</h4>
+                        <div class="flex gap-3 mb-3"><input type="text" id="checkout-cep" placeholder="CEP (00000-000)" maxlength="9" onblur="app.fetchAddress()" class="w-1/2 p-3 bg-white border border-slate-300 rounded-lg text-sm"><div id="cep-loading" class="hidden items-center text-xs text-slate-500">Buscando...</div></div>
+                        <div id="address-fields" class="space-y-3 opacity-50 pointer-events-none transition-opacity">
+                            <input type="text" id="checkout-street" placeholder="Rua" readonly class="w-full p-3 bg-slate-100 border border-slate-200 rounded-lg text-sm text-slate-600">
+                            <div class="flex gap-3"><input type="text" id="checkout-number" placeholder="Número" class="w-1/3 p-3 bg-white border border-slate-300 rounded-lg text-sm"><input type="text" id="checkout-city" placeholder="Cidade" readonly class="w-2/3 p-3 bg-slate-100 border border-slate-200 rounded-lg text-sm text-slate-600"></div>
+                        </div>
+                        <div id="shipping-options" class="mt-4 hidden"><label class="flex items-center justify-between p-3 border border-green-200 bg-green-50 rounded-lg"><div class="flex items-center gap-3"><input type="radio" checked class="text-green-600"><div><p class="font-bold text-sm text-slate-800">Correios SEDEX</p><p class="text-xs text-slate-500">Chega em <span id="shipping-days">3</span> dias</p></div></div><span class="font-bold text-slate-800" id="shipping-price">R$ 0,00</span></label></div>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-lg flex justify-between items-center border border-slate-200"><span class="text-sm font-medium text-slate-600">Total a Pagar:</span><span id="checkout-total-final" class="text-2xl font-extrabold text-slate-900">R$ 0,00</span></div>
+                    <button onclick="app.processOrder()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-lg shadow-lg text-lg">Pagar com PagBank 🔒</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin -->
+    <div id="admin-modal" class="fixed inset-0 z-[150] hidden">
+        <div class="absolute inset-0 bg-black/80" onclick="app.toggleAdmin()"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-2xl rounded-xl shadow-2xl p-6 overflow-hidden flex flex-col max-h-[90vh]">
+                <div class="flex justify-between items-center mb-6"><h3 class="font-bold text-xl">Gestão de Estoque</h3><button onclick="app.toggleAdmin()" class="text-2xl text-slate-400 hover:text-slate-600">&times;</button></div>
+                <form onsubmit="event.preventDefault(); app.saveProduct();" class="grid grid-cols-2 gap-3 mb-6 bg-slate-50 p-4 rounded-lg border">
+                    <input id="p-name" placeholder="Nome" required class="col-span-2 border p-2 rounded text-sm">
+                    <select id="p-category" class="border p-2 rounded text-sm"><option value="tenis">Tênis</option><option value="eletronicos">Eletrônicos</option><option value="roupas">Roupas</option><option value="acessorios">Acessórios</option></select>
+                    <input id="p-emoji" placeholder="Emoji" class="border p-2 rounded text-sm">
+                    <input id="p-price" type="number" step="0.01" placeholder="Preço" required class="border p-2 rounded text-sm">
+                    <input id="p-original" type="number" step="0.01" placeholder="Original" required class="border p-2 rounded text-sm">
+                    <input id="p-badge" placeholder="Selo" class="border p-2 rounded text-sm col-span-2">
+                    <button type="submit" class="col-span-2 bg-slate-900 text-white py-2 rounded font-bold">Salvar</button>
+                </form>
+                <div id="admin-list" class="flex-1 overflow-y-auto space-y-2 pr-2"></div>
+                <!-- BOTÃO IMPORTANTE: CARREGA OS 50 PRODUTOS -->
+                <button onclick="app.seedData()" class="mt-4 text-xs text-blue-600 underline w-full p-2 bg-blue-50 rounded font-bold">⚠️ CLIQUE AQUI NA PRIMEIRA VEZ: Carregar 50 Produtos de Exemplo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =================================================================================
+        // ÁREA DE CONFIGURAÇÃO DO FIREBASE (VOCÊ PRECISA PREENCHER ISTO PARA O GITHUB)
+        // =================================================================================
+        // 1. Vá em console.firebase.google.com
+        // 2. Crie um projeto novo (Grátis)
+        // 3. Adicione um "Web App" (ícone </>)
+        // 4. Copie os dados que aparecerem lá (apiKey, authDomain, etc) e cole abaixo:
+        
+        const firebaseConfig = {
+            apiKey: "COLE_SUA_API_KEY_AQUI",
+            authDomain: "SEU_PROJETO.firebaseapp.com",
+            projectId: "SEU_PROJETO",
+            storageBucket: "SEU_PROJETO.appspot.com",
+            messagingSenderId: "SEU_ID",
+            appId: "SEU_APP_ID"
+        };
+        
+        // =================================================================================
+
+        // Se você não colar a config acima, o site não vai carregar produtos.
+        // O código abaixo tenta usar a config se ela foi preenchida, senão avisa.
+        let fbApp, auth, db;
+        try {
+            if (firebaseConfig.apiKey === "COLE_SUA_API_KEY_AQUI") {
+                console.warn("⚠️ Você precisa configurar o Firebase no código!");
+                document.getElementById('loading-products').innerHTML = `<p class='text-red-500 text-center font-bold'>⚠️ Configuração Necessária</p><p class='text-xs text-center mt-2'>Abra o arquivo index.html e cole suas chaves do Firebase nas linhas 160-167 para que o site funcione.</p>`;
+            } else {
+                fbApp = initializeApp(firebaseConfig);
+                auth = getAuth(fbApp);
+                db = getFirestore(fbApp);
+            }
+        } catch(e) { console.error(e); }
+
+        window.app = {
+            state: { products: [], cart: [], user: null, shipping: { price: 0, days: 0, region: '' }, filter: 'all' },
+            async init() {
+                if(!auth) return;
+                await signInAnonymously(auth);
+                onAuthStateChanged(auth, u => { this.state.user = u; if(u) this.listenProducts(); });
+                document.getElementById('categoryFilter').addEventListener('change', e => { this.state.filter = e.target.value; this.renderProducts(); });
+            },
+            listenProducts() {
+                onSnapshot(collection(db, 'products'), snap => {
+                    this.state.products = snap.docs.map(d => ({id: d.id, ...d.data()}));
+                    document.getElementById('loading-products').style.display = 'none';
+                    this.renderProducts(); this.renderAdmin();
+                });
+            },
+            renderProducts() {
+                const grid = document.getElementById('product-grid'); grid.innerHTML = '';
+                const filtered = this.state.products.filter(p => this.state.filter === 'all' || p.category === this.state.filter);
+                if(filtered.length === 0) { grid.innerHTML = '<div class="col-span-full text-center py-10 text-slate-400">Nenhum produto encontrado.</div>'; return; }
+                filtered.forEach(p => {
+                    const discount = Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100);
+                    const div = document.createElement('div');
+                    div.className = 'bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col hover:shadow-md transition-shadow group cursor-pointer';
+                    div.onclick = (e) => { if(!e.target.closest('button')) this.addToCart(p.id) };
+                    div.innerHTML = `
+                        <div class="h-40 bg-slate-50 flex items-center justify-center text-6xl relative group-hover:scale-105 transition-transform duration-300">
+                            ${p.image || '📦'}
+                            ${p.badge ? `<span class="absolute top-2 right-2 bg-red-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow-sm">${p.badge}</span>` : ''}
+                            <span class="absolute top-2 left-2 bg-green-100 text-green-700 text-[10px] font-bold px-1.5 py-0.5 rounded border border-green-200">-${discount}%</span>
+                        </div>
+                        <div class="p-4 flex flex-col flex-grow">
+                            <h3 class="text-sm font-bold text-slate-800 leading-tight mb-1 line-clamp-2">${p.name}</h3>
+                            <div class="mt-auto">
+                                <p class="text-[11px] text-slate-400 line-through">R$ ${p.originalPrice.toFixed(2)}</p>
+                                <p class="text-lg font-extrabold text-slate-900">R$ ${p.price.toFixed(2)}</p>
+                                <button onclick="app.addToCart('${p.id}')" class="w-full bg-slate-900 text-white text-xs font-bold py-2.5 rounded-lg hover:bg-orange-600 transition-colors btn-press flex items-center justify-center gap-2">ADICIONAR 🛒</button>
+                            </div>
+                        </div>`;
+                    grid.appendChild(div);
+                });
+            },
+            addToCart(id) { const p = this.state.products.find(x => x.id === id); if(p) { this.state.cart.push(p); this.renderCart(); this.toggleCart(true); } },
+            removeFromCart(idx) { this.state.cart.splice(idx, 1); this.renderCart(); },
+            renderCart() {
+                const list = document.getElementById('cart-items'); const count = document.getElementById('cart-count'); const badge = document.getElementById('cart-total-badge');
+                count.innerText = this.state.cart.length; badge.innerText = `${this.state.cart.length} itens`; badge.style.display = this.state.cart.length ? 'inline-block' : 'none'; count.style.transform = this.state.cart.length ? 'scale(1)' : 'scale(0)';
+                if(!this.state.cart.length) { document.getElementById('empty-cart').style.display = 'flex'; list.innerHTML = ''; list.appendChild(document.getElementById('empty-cart')); document.getElementById('cart-subtotal').innerText = 'R$ 0,00'; return; }
+                document.getElementById('empty-cart').style.display = 'none'; list.innerHTML = '';
+                let sub = 0;
+                this.state.cart.forEach((p, idx) => {
+                    sub += p.price;
+                    list.innerHTML += `<div class="flex gap-3 bg-white p-3 rounded-lg border border-slate-100 shadow-sm fade-in"><div class="w-12 h-12 bg-slate-50 rounded flex items-center justify-center text-xl">${p.image}</div><div class="flex-1"><h4 class="text-xs font-bold text-slate-800 line-clamp-1">${p.name}</h4><p class="text-xs text-slate-500">R$ ${p.price.toFixed(2)}</p></div><button onclick="app.removeFromCart(${idx})" class="text-red-400 font-bold">&times;</button></div>`;
+                });
+                document.getElementById('cart-subtotal').innerText = sub.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+            },
+            openCheckout() { if(!this.state.cart.length) return alert("Carrinho vazio!"); this.toggleCart(); document.getElementById('checkout-modal').classList.remove('hidden'); this.updateTotalFinal(); },
+            closeCheckout() { document.getElementById('checkout-modal').classList.add('hidden'); },
+            async fetchAddress() {
+                const cep = document.getElementById('checkout-cep').value.replace(/\D/g, ''); if(cep.length !== 8) return;
+                document.getElementById('cep-loading').classList.remove('hidden'); document.getElementById('cep-loading').classList.add('flex');
+                try {
+                    const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`); const d = await r.json();
+                    if(!d.erro) {
+                        document.getElementById('checkout-street').value = d.logradouro; document.getElementById('checkout-city').value = `${d.localidade} - ${d.uf}`;
+                        document.getElementById('address-fields').classList.remove('opacity-50', 'pointer-events-none');
+                        const isSP = d.uf === 'SP'; this.state.shipping = { price: isSP ? 14.90 : 29.90, days: isSP ? 2 : 5 };
+                        document.getElementById('shipping-price').innerText = this.state.shipping.price.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+                        document.getElementById('shipping-days').innerText = this.state.shipping.days; document.getElementById('shipping-options').classList.remove('hidden'); this.updateTotalFinal();
+                    } else alert("CEP não encontrado.");
+                } catch(e) {} finally { document.getElementById('cep-loading').classList.add('hidden'); document.getElementById('cep-loading').classList.remove('flex'); }
+            },
+            updateTotalFinal() {
+                const sub = this.state.cart.reduce((a, b) => a + b.price, 0);
+                document.getElementById('checkout-total-final').innerText = (sub + this.state.shipping.price).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+            },
+            processOrder() {
+                const name = document.getElementById('checkout-name').value;
+                if(!name) return alert("Preencha seu nome");
+                const items = this.state.cart.map(i => `• ${i.name}`).join('%0A');
+                const total = document.getElementById('checkout-total-final').innerText;
+                const msg = `Olá! Pedido LiquidaPrime:%0A%0A*Cliente:* ${name}%0A*Itens:*%0A${items}%0A%0A*Total:* ${total}%0A%0AQuero pagar com Pix/Cartão!`;
+                window.open(`https://wa.me/5511999999999?text=${msg}`, '_blank');
+                this.state.cart = []; this.renderCart(); this.closeCheckout();
+            },
+            async saveProduct() {
+                if(!auth) return alert("Configure o Firebase primeiro!");
+                const p = {
+                    name: document.getElementById('p-name').value, category: document.getElementById('p-category').value,
+                    price: parseFloat(document.getElementById('p-price').value), originalPrice: parseFloat(document.getElementById('p-original').value),
+                    image: document.getElementById('p-emoji').value || '🛍️', badge: document.getElementById('p-badge').value
+                };
+                await addDoc(collection(db, 'products'), p); document.getElementById('p-name').value = '';
+            },
+            async deleteProduct(id) { await deleteDoc(doc(db, 'products', id)); },
+            renderAdmin() {
+                const list = document.getElementById('admin-list'); list.innerHTML = '';
+                this.state.products.forEach(p => list.innerHTML += `<div class="flex justify-between p-2 bg-slate-100 rounded text-xs items-center mt-1"><span>${p.name}</span><button onclick="app.deleteProduct('${p.id}')" class="text-red-500 font-bold">X</button></div>`);
+            },
+            async seedData() {
+                if(!auth) return alert("Configure o Firebase primeiro no código!");
+                if(!confirm("Carregar 50 produtos?")) return;
+                const batch = [
+                    {name: "Nike Air Zoom Pegasus 40", category: "tenis", price: 599.90, originalPrice: 999.90, image: "👟", badge: "-40%"},
+                    {name: "Adidas Ultraboost Light", category: "tenis", price: 699.90, originalPrice: 1199.90, image: "👟", badge: "Outlet"},
+                    {name: "Mizuno Wave Rider 27", category: "tenis", price: 499.90, originalPrice: 899.90, image: "👟", badge: "Promo"},
+                    {name: "Asics Novablast 4", category: "tenis", price: 549.90, originalPrice: 999.90, image: "👟", badge: "-45%"},
+                    {name: "Nike Revolution 6", category: "tenis", price: 249.90, originalPrice: 399.90, image: "👟", badge: "Básico"},
+                    {name: "Adidas Duramo SL", category: "tenis", price: 229.90, originalPrice: 349.90, image: "👟", badge: "Oferta"},
+                    {name: "Olympikus Corre 3", category: "tenis", price: 399.90, originalPrice: 599.90, image: "👟", badge: "Nacional"},
+                    {name: "Puma Deviate Nitro", category: "tenis", price: 649.90, originalPrice: 1299.90, image: "👟", badge: "-50%"},
+                    {name: "New Balance 1080", category: "tenis", price: 799.90, originalPrice: 1399.90, image: "👟", badge: "Premium"},
+                    {name: "Nike Air Force 1", category: "tenis", price: 599.90, originalPrice: 899.90, image: "👟", badge: "Clássico"},
+                    {name: "Adidas Superstar", category: "tenis", price: 399.90, originalPrice: 599.90, image: "👟", badge: "Retro"},
+                    {name: "Puma Suede", category: "tenis", price: 299.90, originalPrice: 499.90, image: "👟", badge: "Casual"},
+                    {name: "Vans Old Skool", category: "tenis", price: 329.90, originalPrice: 499.90, image: "👟", badge: "Skate"},
+                    {name: "Converse Chuck Taylor", category: "tenis", price: 249.90, originalPrice: 359.90, image: "👟", badge: "Básico"},
+                    {name: "Fila Disruptor", category: "tenis", price: 299.90, originalPrice: 499.90, image: "👟", badge: "Chunky"},
+                    {name: "Oakley Halftrack", category: "tenis", price: 499.90, originalPrice: 799.90, image: "👟", badge: "Outdoor"},
+                    {name: "Mizuno Prophecy 12", category: "tenis", price: 999.90, originalPrice: 1799.90, image: "👟", badge: "Luxo"},
+                    {name: "Nike Shox R4", category: "tenis", price: 699.90, originalPrice: 999.90, image: "👟", badge: "Molas"},
+                    {name: "Adidas NMD", category: "tenis", price: 599.90, originalPrice: 899.90, image: "👟", badge: "Boost"},
+                    {name: "Asics Gel-Nimbus 26", category: "tenis", price: 899.90, originalPrice: 1299.90, image: "👟", badge: "Conforto"},
+                    {name: "Camiseta Nike Dri-Fit", category: "roupas", price: 89.90, originalPrice: 149.90, image: "👕", badge: "Treino"},
+                    {name: "Camiseta Adidas Logo", category: "roupas", price: 79.90, originalPrice: 129.90, image: "👕", badge: "Algodão"},
+                    {name: "Regata Mizuno Run", category: "roupas", price: 59.90, originalPrice: 99.90, image: "👕", badge: "Leve"},
+                    {name: "Short Nike Challenger", category: "roupas", price: 119.90, originalPrice: 199.90, image: "🩳", badge: "Corrida"},
+                    {name: "Short Adidas Squadra", category: "roupas", price: 99.90, originalPrice: 159.90, image: "🩳", badge: "Futebol"},
+                    {name: "Legging Lupo Sport", category: "roupas", price: 89.90, originalPrice: 139.90, image: "👖", badge: "Sem Costura"},
+                    {name: "Top Lupo Basic", category: "roupas", price: 49.90, originalPrice: 79.90, image: "👙", badge: "Conforto"},
+                    {name: "Jaqueta Nike Windrunner", category: "roupas", price: 349.90, originalPrice: 599.90, image: "🧥", badge: "Corta-Vento"},
+                    {name: "Jaqueta Adidas 3S", category: "roupas", price: 299.90, originalPrice: 499.90, image: "🧥", badge: "Clássica"},
+                    {name: "Moletom Puma Ess", category: "roupas", price: 199.90, originalPrice: 349.90, image: "🧥", badge: "Inverno"},
+                    {name: "Calça Jogger Nike", category: "roupas", price: 249.90, originalPrice: 399.90, image: "👖", badge: "Casual"},
+                    {name: "Bermuda Térmica Nike", category: "roupas", price: 99.90, originalPrice: 159.90, image: "🩳", badge: "Compressão"},
+                    {name: "Kit 3 Meias Nike", category: "acessorios", price: 49.90, originalPrice: 79.90, image: "🧦", badge: "Pack"},
+                    {name: "Kit 3 Meias Adidas", category: "acessorios", price: 45.90, originalPrice: 69.90, image: "🧦", badge: "Pack"},
+                    {name: "Boné Nike Heritage", category: "acessorios", price: 99.90, originalPrice: 149.90, image: "🧢", badge: "Aba Curva"},
+                    {name: "Boné Adidas Trefoil", category: "acessorios", price: 89.90, originalPrice: 129.90, image: "🧢", badge: "Snapback"},
+                    {name: "Boné New Era NY", category: "acessorios", price: 129.90, originalPrice: 199.90, image: "🧢", badge: "Original"},
+                    {name: "Mochila Nike Brasilia", category: "acessorios", price: 199.90, originalPrice: 299.90, image: "🎒", badge: "Escolar"},
+                    {name: "Mochila Adidas Power", category: "acessorios", price: 189.90, originalPrice: 279.90, image: "🎒", badge: "Resistente"},
+                    {name: "Bolsa Puma Core", category: "acessorios", price: 149.90, originalPrice: 229.90, image: "👜", badge: "Academia"},
+                    {name: "Smartwatch S9 (Outlet)", category: "eletronicos", price: 299.90, originalPrice: 899.90, image: "⌚", badge: "Oportunidade"},
+                    {name: "Fone Bluetooth JBL", category: "eletronicos", price: 199.90, originalPrice: 299.90, image: "🎧", badge: "Bass"},
+                    {name: "Perfume Asad Lattafa", category: "acessorios", price: 249.90, originalPrice: 499.90, image: "🧴", badge: "Árabe"},
+                    {name: "Perfume Ferrari Black", category: "acessorios", price: 159.90, originalPrice: 299.90, image: "🧴", badge: "Clássico"},
+                    {name: "Óculos Oakley Holbrook", category: "acessorios", price: 399.90, originalPrice: 699.90, image: "🕶️", badge: "Polarizado"},
+                    {name: "Relógio G-Shock", category: "acessorios", price: 499.90, originalPrice: 799.90, image: "⌚", badge: "Robusto"},
+                    {name: "Kit Elásticos Treino", category: "acessorios", price: 39.90, originalPrice: 89.90, image: "🏋️", badge: "Casa"},
+                    {name: "Garrafa Nike Hyperfuel", category: "acessorios", price: 69.90, originalPrice: 119.90, image: "💧", badge: "Squeeze"},
+                    {name: "Luva Musculação Nike", category: "acessorios", price: 79.90, originalPrice: 129.90, image: "🧤", badge: "Proteção"},
+                    {name: "Testeira Nike Swoosh", category: "acessorios", price: 29.90, originalPrice: 49.90, image: "🧢", badge: "Retro"}
+                ];
+                for(const p of batch) await addDoc(collection(db, 'products'), p);
+                alert("50 Produtos carregados! Recarregue a página.");
+            },
+            toggleCart(f) { const el = document.getElementById('cart-modal'); if(f) el.classList.remove('hidden'); else el.classList.toggle('hidden'); },
+            toggleAdmin() { document.getElementById('admin-modal').classList.toggle('hidden'); },
+            scrollTo(id) { document.getElementById(id).scrollIntoView({behavior:'smooth'}); }
+        };
+        app.init();
+    </script>
+</body>
+</html>
