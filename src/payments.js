@@ -100,11 +100,15 @@ export async function findPayments(code) {
 
 // Confere a assinatura do aviso. Sem segredo configurado, o aviso ainda é seguro:
 // ele só informa um número, e o status sempre é consultado direto no Mercado Pago.
+// Avisos com mais de um dia são recusados, para que um aviso copiado não sirva depois.
+const MAX_AGE_MS = 86_400_000;
 export function validSignature(req, dataId) {
   const secret = process.env.MP_WEBHOOK_SECRET;
   if (!secret) return true;
   const parts = Object.fromEntries(String(req.headers['x-signature'] ?? '').split(',').map((p) => p.trim().split('=')));
-  if (!parts.ts || !/^[0-9a-f]{64}$/.test(parts.v1 ?? '')) return false;
+  if (!/^\d{1,16}$/.test(parts.ts ?? '') || !/^[0-9a-f]{64}$/.test(parts.v1 ?? '')) return false;
+  const sent = Number(parts.ts) < 1e12 ? Number(parts.ts) * 1000 : Number(parts.ts); // segundos ou milissegundos
+  if (Math.abs(Date.now() - sent) > MAX_AGE_MS) return false;
   const manifest = `id:${String(dataId).toLowerCase()};request-id:${req.headers['x-request-id'] ?? ''};ts:${parts.ts};`;
   const expected = createHmac('sha256', secret).update(manifest).digest();
   return timingSafeEqual(expected, Buffer.from(parts.v1, 'hex'));

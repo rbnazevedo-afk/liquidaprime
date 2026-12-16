@@ -205,6 +205,8 @@ export const adminRoutes = [
   }, true],
   ['POST', /^\/api\/admin\/entrar$/, ({ body, res, ip }) => {
     rateLimit(`login:${ip}`, 8, 15 * 60_000);
+    // Limite geral: barra quem tenta de muitos endereços ao mesmo tempo.
+    rateLimit('login', 60, 15 * 60_000);
     if (!checkPassword(body.password)) throw new UserError('Senha incorreta.', 403);
     openSession(res);
     return { ok: true };
@@ -216,6 +218,7 @@ export const adminRoutes = [
   }],
   ['POST', /^\/api\/admin\/senha$/, ({ body, res, ip }) => {
     rateLimit(`login:${ip}`, 8, 15 * 60_000);
+    rateLimit('login', 60, 15 * 60_000);
     if (!checkPassword(body.current)) throw new UserError('A senha atual está incorreta.', 403);
     setPassword(body.password);
     run('DELETE FROM sessions');

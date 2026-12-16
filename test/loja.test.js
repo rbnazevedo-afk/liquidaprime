@@ -84,8 +84,7 @@ after(() => {
 const stock = async () => (await live.call(`/api/admin/produtos/${product.id}`)).data.variants[0].stock;
 const buy = (extra = {}) => live.call('/api/pedidos', 'POST', { ...customer, method: 'pix', items: [{ v: product.variants[0].id, q: 1 }], ...extra });
 const lastPayment = () => [...mp.payments.values()].at(-1);
-function notify(id, secret = SECRET) {
-  const ts = '1704908010';
+function notify(id, secret = SECRET, ts = String(Date.now())) {
   const v1 = createHmac('sha256', secret).update(`id:${id};request-id:req-1;ts:${ts};`).digest('hex');
   return live.call(`/webhooks/mercadopago?data.id=${id}&type=payment`, 'POST', { type: 'payment', data: { id } }, { 'x-signature': `ts=${ts},v1=${v1}`, 'x-request-id': 'req-1' });
 }
@@ -124,6 +123,7 @@ test('Pix: reserva estoque, confirma pelo aviso assinado e não confirma duas ve
 
   pay.status = 'approved';
   assert.equal((await notify(pay.id, 'errado')).status, 401);
+  assert.equal((await notify(pay.id, SECRET, '1704908010')).status, 401, 'aviso antigo é recusado');
   assert.equal((await orderBy(r.data.url)).status, 'pendente');
   assert.equal((await notify(pay.id)).status, 200);
   await notify(pay.id);
@@ -280,4 +280,7 @@ test('produção: sem exemplos, endereço único e IP informado pela hospedagem'
   for (let i = 0; i < 9; i++) await tryLogin('198.51.100.1');
   assert.equal((await tryLogin('198.51.100.1')).status, 429);
   assert.equal((await tryLogin('198.51.100.2')).status, 403);
+  // Limite geral: muitas tentativas de endereços diferentes também são barradas.
+  for (let i = 3; i < 60; i++) await tryLogin(`198.51.100.${i}`);
+  assert.equal((await tryLogin('198.51.100.250')).status, 429);
 });
