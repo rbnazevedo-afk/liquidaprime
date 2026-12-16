@@ -1,0 +1,17 @@
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Dados da loja (banco, fotos, pedidos, clientes)
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Programas e arquivos locais
+node_modules/
+cloudflared*.exe
+*.log
+energia-antes.txt
+.claude/settings.local.json

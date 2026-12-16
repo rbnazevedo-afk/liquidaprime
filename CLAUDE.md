@@ -1,0 +1,85 @@
+# LiquidaPrime: regras e guia do projeto
+
+Loja virtual de roupas, tênis e perfumes. O dono do projeto, Ruben, escreve em português
+e não é programador: responda em português simples, sem jargão.
+
+Este arquivo fica curto (no máximo 200 linhas). Detalhe longo vai em outro arquivo,
+e aqui fica só a referência.
+
+## Regras do projeto
+
+1. **Todo recurso novo vira commit no GitHub.** Ao terminar uma funcionalidade ou correção,
+   rode os testes, faça o commit e envie para `rbnazevedo-afk/liquidaprime`.
+   Um commit por mudança, com mensagem em português que diga o que mudou para quem usa a loja.
+2. **Testes passando antes de cada commit:** `npm test`. Mudança de comportamento ganha teste
+   em `test/loja.test.js`.
+3. **Sem pacotes de terceiros.** Só Node.js puro (`node:http`, `node:sqlite`, `node:crypto`...).
+   Não crie `node_modules` nem adicione dependências sem o Ruben pedir.
+4. **Nunca suba segredos nem dados.** Ficam fora do Git: `.env`, a pasta `data/`
+   (banco SQLite, fotos, pedidos e dados de clientes), `cloudflared.exe`, logs,
+   códigos de primeiro acesso ao painel, tokens do Mercado Pago. Confira `git status` antes do commit.
+5. **Credenciais só nas variáveis da hospedagem** (Railway) ou no `.env` local.
+   Nunca peça ao Ruben para colar token no chat.
+6. **Pergunte antes** de qualquer coisa que não dá para desfazer: publicar em produção,
+   apagar dados, mexer no Mercado Pago real, enviar mensagens a clientes.
+7. **Textos da loja em português do Brasil**, no tom que já existe nas páginas.
+8. **Segurança já embutida, não remova:** escape de HTML (`html```), checagem de origem (CSRF),
+   limite de tentativas, cabeçalhos de segurança, conferência de assinatura e valor do pagamento.
+
+## Como rodar
+
+| O quê | Comando |
+|---|---|
+| Abrir a loja no computador | `npm start` (ou dois cliques em `iniciar-loja.cmd` no Windows) |
+| Testes | `npm test` |
+| Painel | http://localhost:3000/admin (código de 8 números aparece no terminal no 1º acesso) |
+
+- Node.js 24 ou mais novo (produção usa Node 26, ver `Dockerfile`).
+- Sem `MP_ACCESS_TOKEN` e fora de produção, a loja fica em modo de teste:
+  pagamentos simulados e produtos de exemplo.
+- Variáveis de ambiente: veja `.env.example`.
+
+## Estrutura
+
+| Arquivo | Função |
+|---|---|
+| `src/server.js` | Servidor HTTP e todas as rotas da loja, API e webhook |
+| `src/pages.js` | HTML das páginas da vitrine (renderizado no servidor) |
+| `src/orders.js` | Carrinho, frete, cupons, pedidos, estoque, expiração |
+| `src/payments.js` | Mercado Pago: Pix direto e cartão via Checkout Pro, assinatura do webhook |
+| `src/admin.js` | Painel: login, produtos, fotos, pedidos, cupons, configurações |
+| `src/db.js` | SQLite (`node:sqlite`): tabelas, configurações padrão, produtos de exemplo |
+| `src/util.js` | HTML seguro, dinheiro, CPF, CEP para estado/região, limite de tentativas |
+| `src/illustrations.js` | Desenhos SVG dos produtos de exemplo |
+| `public/` | CSS e JS do navegador (`loja.*` vitrine, `admin.*` painel) |
+| `test/loja.test.js` | Testes de ponta a ponta com Mercado Pago falso |
+| `LEIA-ME.md` | Manual para o Ruben: painel, Mercado Pago, publicação, backup |
+
+## Como funciona
+
+- **Pagamento:** Pix gera QR Code na própria loja; cartão vai para o Checkout Pro
+  (o cartão nunca passa pela loja). O status é sempre confirmado consultando o Mercado Pago,
+  e o pedido só vira "pago" se o valor e o número do pedido baterem.
+- **Webhook:** `POST /webhooks/mercadopago`, assinatura conferida com `MP_WEBHOOK_SECRET`.
+- **Estoque:** reservado ao criar o pedido; devolvido se o pedido expira
+  (Pix 30 min, cartão 60 min) ou é cancelado.
+- **Frete:** tabela por região, calculada a partir do CEP (sem Correios).
+- **Produção** (`NODE_ENV=production`): exige `BASE_URL` com https, redireciona qualquer
+  outro endereço para ele, não cria produtos de exemplo e desliga o pagamento simulado.
+- **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck).
+- Limites atuais (sem e-mail, sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.
+
+## Publicação (decidido, ainda não feito)
+
+- Domínio `liquidaprime.com.br`, hospedagem Railway (plano Hobby, volume em `/data`).
+- O `Dockerfile` exige o volume montado em `/data` (`REQUIRE_VOLUME=1`).
+- Variáveis na Railway: `BASE_URL`, `TRUST_PROXY=x-real-ip`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`.
+- O DNS do registro.br não aceita CNAME na raiz: usar DNS da Cloudflare (só DNS, nuvem cinza)
+  para ter `liquidaprime.com.br` e `www` apontando para a Railway.
+- Só uma cópia da loja rodando por vez (SQLite local).
+
+## Pendências para vender
+
+Credenciais do Mercado Pago e compra real de teste (Pix e cartão), produtos reais,
+tabela de frete, dados da empresa (razão social, CNPJ, endereço, e-mail),
+revisão dos textos legais. A tela Resumo do painel mostra o que falta.

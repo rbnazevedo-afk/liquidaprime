@@ -1,0 +1,319 @@
+// Painel administrativo: acesso e rotas de manutenção.
+import { randomBytes, scryptSync, timingSafeEqual, createHash, randomInt } from 'node:crypto';
+import { writeFile, readdir, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { db, all, get, run, tx, settings, saveSettings, DEFAULTS, searchText, uniqueSlug, productBy, variantsOf, hydrate, UPLOAD_DIR } from './db.js';
+import { UserError, rateLimit, digits, normalize } from './util.js';
+import { STATUS, itemsOf, cancelOrder, markPaid, syncOrder } from './orders.js';
+import { paymentsReady, PRODUCTION, BASE_URL } from './payments.js';
+
+const COOKIE = 'lp_admin';
+const SESSION_MS = 7 * 86_400_000;
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+
+// O primeiro acesso pede um código mostrado só na janela do servidor.
+let setupCode = null;
+export function announceSetup() {
+  if (get('SELECT 1 FROM admin')) return;
+  setupCode = String(randomInt(100_000_000)).padStart(8, '0');
+  console.log(`\n  Primeiro acesso ao painel: abra /admin e use o código ${setupCode}\n`);
+}
+
+const cookieOf = (req) => String(req.headers.cookie ?? '').split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+export function isAdmin(req) {
+  const t = cookieOf(req);
+  return Boolean(t && get('SELECT 1 FROM sessions WHERE hash = ? AND expires > ?', sha(t), Date.now()));
+}
+const setCookie = (value, maxAge) => `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${BASE_URL.startsWith('https://') ? '; Secure' : ''}`;
+function openSession(res) {
+  const t = randomBytes(32).toString('base64url');
+  run('DELETE FROM sessions WHERE expires < ?', Date.now());
+  run('INSERT INTO sessions (hash, expires) VALUES (?, ?)', sha(t), Date.now() + SESSION_MS);
+  res.setHeader('Set-Cookie', setCookie(t, SESSION_MS / 1000));
+}
+function setPassword(password) {
+  if (String(password ?? '').length < 10) throw new UserError('Use uma senha com pelo menos 10 caracteres.');
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(String(password), salt, 64).toString('hex');
+  run('INSERT INTO admin (id, salt, hash) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET salt = excluded.salt, hash = excluded.hash', salt, hash);
+}
+function checkPassword(password) {
+  const a = get('SELECT * FROM admin');
+  return Boolean(a) && timingSafeEqual(scryptSync(String(password ?? ''), a.salt, 64), Buffer.from(a.hash, 'hex'));
+}
+
+// ---------- Validação ----------
+const str = (v, max) => String(v ?? '').trim().slice(0, max);
+const int = (v, min, max, label) => {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < min || n > max) throw new UserError(`Confira o campo "${label}".`);
+  return n;
+};
+const priceOf = (v, label = 'Preço') => int(v, 1, 100_000_000, label);
+const oldPriceOf = (v) => (v ? priceOf(v, 'Preço anterior') : null);
+const IMAGE = /^\/(fotos\/[a-f0-9]{32}\.(webp|jpg|png)|exemplo\/[a-z]+-[0-9a-f]{6}\.svg)$/;
+
+function saveProduct(id, b) {
+  const name = str(b.name, 120);
+  if (!name) throw new UserError('Dê um nome ao produto.');
+  const cat = get('SELECT * FROM categories WHERE id = ?', int(b.category_id, 1, 1e9, 'Categoria'));
+  if (!cat) throw new UserError('Escolha uma categoria.');
+  const p = {
+    name, brand: str(b.brand, 60), description: str(b.description, 5000), price: priceOf(b.price), old: oldPriceOf(b.old_price),
+    images: JSON.stringify((Array.isArray(b.images) ? b.images : []).filter((i) => IMAGE.test(i)).slice(0, 8)),
+    active: b.active ? 1 : 0, featured: b.featured ? 1 : 0,
+  };
+  if (p.old && p.old <= p.price) throw new UserError('O preço anterior precisa ser maior que o preço atual. Deixe vazio se não houver desconto.');
+  const vs = (Array.isArray(b.variants) ? b.variants : []).slice(0, 60)
+    .map((v) => ({ id: Number(v.id) || 0, label: str(v.label, 40), stock: int(v.stock, 0, 100_000, 'Estoque'), was: Number(v.was) || 0 })).filter((v) => v.label);
+  if (!vs.length) throw new UserError('Inclua pelo menos um tamanho ou opção, com o estoque.');
+  if (new Set(vs.map((v) => normalize(v.label))).size !== vs.length) throw new UserError('Há dois tamanhos com o mesmo nome.');
+  const search = searchText(p, cat.name);
+  return tx(() => {
+    if (id) {
+      // Os avisos de exemplo saem quando o lojista edita o produto.
+      const r = run('UPDATE products SET name=?, brand=?, category_id=?, description=?, price=?, old_price=?, images=?, active=?, featured=?, example=0, search=? WHERE id=?',
+        p.name, p.brand, cat.id, p.description, p.price, p.old, p.images, p.active, p.featured, search, id);
+      if (!r.changes) throw new UserError('Produto não encontrado.', 404);
+    } else {
+      id = Number(run('INSERT INTO products (slug, name, brand, category_id, description, price, old_price, images, active, featured, search, created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        uniqueSlug('products', name), p.name, p.brand, cat.id, p.description, p.price, p.old, p.images, p.active, p.featured, search, Date.now()).lastInsertRowid);
+    }
+    const keep = new Set(vs.map((v) => v.id));
+    for (const v of variantsOf(id)) if (!keep.has(v.id)) run('DELETE FROM variants WHERE id = ?', v.id);
+    vs.forEach((v, i) => {
+      // Soma só a diferença digitada, para não apagar uma venda feita durante a edição.
+      const r = v.id ? run('UPDATE variants SET label = ?, stock = MAX(0, stock + ?), position = ? WHERE id = ? AND product_id = ?', v.label, v.stock - v.was, i, v.id, id) : { changes: 0 };
+      if (!r.changes) run('INSERT INTO variants (product_id, label, stock, position) VALUES (?, ?, ?, ?)', id, v.label, v.stock, i);
+    });
+    return id;
+  });
+}
+
+function bulkPrice(b) {
+  const pct = int(b.percent, -90, 200, 'Porcentagem');
+  if (!pct) throw new UserError('Informe uma porcentagem diferente de zero.');
+  const ids = Array.isArray(b.ids) ? b.ids.map(Number).filter(Number.isSafeInteger).slice(0, 5000) : [];
+  if (!ids.length) throw new UserError('Selecione os produtos que vão mudar de preço.');
+  return tx(() => {
+    let n = 0;
+    for (const id of ids) {
+      const p = get('SELECT price, old_price FROM products WHERE id = ?', id);
+      if (!p) continue;
+      let price = Math.max(1, Math.round(p.price * (1 + pct / 100)));
+      if (b.round90) price = Math.max(90, Math.round((price - 90) / 100) * 100 + 90);
+      let old = p.old_price;
+      if (pct < 0 && b.keep_old) old = Math.max(p.price, p.old_price ?? 0);
+      if (old && old <= price) old = null;
+      run('UPDATE products SET price = ?, old_price = ? WHERE id = ?', price, old, id);
+      n++;
+    }
+    return n;
+  });
+}
+
+const TEXTS = { store_name: 60, announcement: 140, about: 1500, email: 120, legal_name: 120, address: 200 };
+const LINKS = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', x: 'X' };
+function cleanSettings(b) {
+  const out = {};
+  for (const [k, max] of Object.entries(TEXTS)) if (k in b) out[k] = str(b[k], max);
+  if ('store_name' in out && !out.store_name) throw new UserError('Informe o nome da loja.');
+  for (const [k, label] of Object.entries(LINKS)) {
+    if (!(k in b)) continue;
+    const v = str(b[k], 300);
+    if (v && !/^https:\/\/[^\s"<>]+$/.test(v)) throw new UserError(`O link do ${label} precisa começar com https://`);
+    out[k] = v;
+  }
+  if ('whatsapp' in b) {
+    const w = digits(b.whatsapp);
+    if (w && (w.length < 12 || w.length > 13)) throw new UserError('Informe o WhatsApp com 55, DDD e número. Ex.: 5511999998888');
+    out.whatsapp = w;
+  }
+  if ('cnpj' in b) {
+    const c = str(b.cnpj, 18).toUpperCase();
+    if (c && c.replace(/[^0-9A-Z]/g, '').length !== 14) throw new UserError('O CNPJ precisa ter 14 caracteres.');
+    out.cnpj = c;
+  }
+  if ('pix_discount' in b) out.pix_discount = int(b.pix_discount, 0, 50, 'Desconto no Pix');
+  if ('installments_max' in b) out.installments_max = int(b.installments_max, 1, 12, 'Máximo de parcelas');
+  if ('installments_free' in b) out.installments_free = int(b.installments_free, 1, 12, 'Parcelas sem juros');
+  const max = out.installments_max ?? settings().installments_max;
+  if ((out.installments_free ?? settings().installments_free) > max) throw new UserError('As parcelas sem juros não podem passar do máximo de parcelas.');
+  if ('free_shipping' in b) out.free_shipping = int(b.free_shipping, 0, 100_000_000, 'Frete grátis');
+  if ('shipping' in b) {
+    out.shipping = {};
+    for (const k of Object.keys(DEFAULTS.shipping)) out.shipping[k] = { price: int(b.shipping?.[k]?.price, 0, 1_000_000, 'Valor do frete'), days: int(b.shipping?.[k]?.days, 1, 120, 'Prazo do frete') };
+    out.shipping_reviewed = true;
+  }
+  return out;
+}
+
+function overview() {
+  const s = settings();
+  const since = Date.now() - 30 * 86_400_000;
+  const paid = "status IN ('pago','enviado','entregue')";
+  return {
+    sales: get(`SELECT COUNT(*) AS orders, COALESCE(SUM(total), 0) AS total FROM orders WHERE ${paid} AND paid_at > ?`, since),
+    to_ship: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'pago'").n,
+    waiting: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'pendente'").n,
+    reviews: get('SELECT COUNT(*) AS n FROM reviews WHERE approved = 0').n,
+    alerts: all("SELECT id, code, alert FROM orders WHERE alert <> '' ORDER BY id DESC LIMIT 10"),
+    low: all(`SELECT p.id, p.name, v.label, v.stock FROM variants v JOIN products p ON p.id = v.product_id
+      WHERE p.active = 1 AND v.stock <= 2 ORDER BY v.stock, p.name LIMIT 12`),
+    checklist: [
+      { ok: paymentsReady, text: 'Conectar a conta do Mercado Pago', help: 'Preencha MP_ACCESS_TOKEN no arquivo .env. O passo a passo está no LEIA-ME.' },
+      { ok: !get('SELECT 1 FROM products WHERE example = 1'), text: 'Trocar os produtos de exemplo pelos reais', tab: 'produtos' },
+      { ok: Boolean(s.cnpj && s.legal_name && s.address && s.email), text: 'Informar razão social, CNPJ, endereço e e-mail', help: 'A lei do comércio eletrônico exige esses dados no site.', tab: 'config' },
+      { ok: Boolean(s.shipping_reviewed), text: 'Conferir o valor e o prazo do frete por região', help: 'Os valores atuais são só um exemplo.', tab: 'config' },
+      { ok: BASE_URL.startsWith('https://') && PRODUCTION, text: 'Publicar em um endereço próprio com https', help: 'Preencha BASE_URL e NODE_ENV=production na hospedagem.' },
+    ],
+  };
+}
+
+const orderView = (o) => ({ ...o, token: undefined, link: `/pedido/${o.token}`, pix_image: undefined, pix_code: undefined, address: JSON.parse(o.address), items: itemsOf(o.id), status_name: STATUS[o.status] });
+const orderOr404 = (id) => get('SELECT * FROM orders WHERE id = ?', Number(id)) ?? (() => { throw new UserError('Pedido não encontrado.', 404); })();
+
+const SIGNATURES = [
+  ['jpg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ['png', (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+  ['webp', (b) => b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'],
+];
+
+// Apaga do disco as fotos que nenhum produto ou pedido usa mais.
+export async function cleanPhotos() {
+  const { statSync } = await import('node:fs');
+  for (const f of await readdir(UPLOAD_DIR)) {
+    const path = join(UPLOAD_DIR, f);
+    if (Date.now() - statSync(path).mtimeMs < 86_400_000) continue;
+    if (!get("SELECT 1 FROM products WHERE instr(images, ?) > 0 UNION ALL SELECT 1 FROM order_items WHERE image = ?", f, `/fotos/${f}`)) await unlink(path);
+  }
+}
+
+// ---------- Rotas ----------
+// [método, caminho, função, pública?]
+export const adminRoutes = [
+  ['GET', /^\/api\/admin\/estado$/, ({ req }) => ({ setup: !get('SELECT 1 FROM admin'), logged: isAdmin(req) }), true],
+  ['POST', /^\/api\/admin\/criar$/, ({ body, res, ip }) => {
+    rateLimit(`setup:${ip}`, 8, 15 * 60_000);
+    rateLimit('setup', 50, 15 * 60_000);
+    if (get('SELECT 1 FROM admin') || !setupCode) throw new UserError('O painel já tem senha. Entre com ela.', 409);
+    if (digits(body.code) !== setupCode) throw new UserError('Código incorreto. Ele aparece na janela preta do servidor.', 403);
+    setPassword(body.password);
+    setupCode = null;
+    openSession(res);
+    return { ok: true };
+  }, true],
+  ['POST', /^\/api\/admin\/entrar$/, ({ body, res, ip }) => {
+    rateLimit(`login:${ip}`, 8, 15 * 60_000);
+    if (!checkPassword(body.password)) throw new UserError('Senha incorreta.', 403);
+    openSession(res);
+    return { ok: true };
+  }, true],
+  ['POST', /^\/api\/admin\/sair$/, ({ req, res }) => {
+    run('DELETE FROM sessions WHERE hash = ?', sha(cookieOf(req) ?? ''));
+    res.setHeader('Set-Cookie', setCookie('', 0));
+    return { ok: true };
+  }],
+  ['POST', /^\/api\/admin\/senha$/, ({ body, res, ip }) => {
+    rateLimit(`login:${ip}`, 8, 15 * 60_000);
+    if (!checkPassword(body.current)) throw new UserError('A senha atual está incorreta.', 403);
+    setPassword(body.password);
+    run('DELETE FROM sessions');
+    openSession(res);
+    return { ok: true };
+  }],
+
+  ['GET', /^\/api\/admin\/resumo$/, overview],
+
+  ['GET', /^\/api\/admin\/produtos$/, () => ({
+    categories: all('SELECT * FROM categories ORDER BY position, id'),
+    products: all(`SELECT p.*, c.name AS category, (SELECT COALESCE(SUM(stock),0) FROM variants v WHERE v.product_id = p.id) AS stock
+      FROM products p JOIN categories c ON c.id = p.category_id ORDER BY p.created DESC, p.id DESC`).map((p) => ({ ...hydrate(p), search: undefined })),
+  })],
+  ['GET', /^\/api\/admin\/produtos\/(\d+)$/, ({ params }) => {
+    const p = productBy('id', Number(params[0]));
+    if (!p) throw new UserError('Produto não encontrado.', 404);
+    return { ...p, variants: variantsOf(p.id) };
+  }],
+  ['POST', /^\/api\/admin\/produtos$/, ({ body }) => ({ id: saveProduct(0, body) })],
+  ['PUT', /^\/api\/admin\/produtos\/(\d+)$/, ({ params, body }) => ({ id: saveProduct(Number(params[0]), body) })],
+  ['PATCH', /^\/api\/admin\/produtos\/(\d+)$/, ({ params, body }) => {
+    const p = get('SELECT * FROM products WHERE id = ?', Number(params[0]));
+    if (!p) throw new UserError('Produto não encontrado.', 404);
+    const price = 'price' in body ? priceOf(body.price) : p.price;
+    const old = 'old_price' in body ? oldPriceOf(body.old_price) : p.old_price;
+    if (old && old <= price) throw new UserError('O preço anterior precisa ser maior que o preço atual.');
+    run('UPDATE products SET price = ?, old_price = ?, active = ? WHERE id = ?', price, old, 'active' in body ? (body.active ? 1 : 0) : p.active, p.id);
+    return { ok: true };
+  }],
+  ['DELETE', /^\/api\/admin\/produtos\/exemplos$/, () => ({ n: Number(run('DELETE FROM products WHERE example = 1').changes) })],
+  ['DELETE', /^\/api\/admin\/produtos\/(\d+)$/, ({ params }) => { run('DELETE FROM products WHERE id = ?', Number(params[0])); return { ok: true }; }],
+  ['POST', /^\/api\/admin\/reajuste$/, ({ body }) => ({ n: bulkPrice(body) })],
+  ['POST', /^\/api\/admin\/fotos$/, async ({ buffer }) => {
+    const ext = SIGNATURES.find(([, test]) => test(buffer))?.[0];
+    if (!ext) throw new UserError('Envie uma foto JPG, PNG ou WebP.');
+    const file = `${randomBytes(16).toString('hex')}.${ext}`;
+    await writeFile(join(UPLOAD_DIR, file), buffer, { flag: 'wx' });
+    return { url: `/fotos/${file}` };
+  }],
+
+  ['POST', /^\/api\/admin\/categorias$/, ({ body }) => {
+    const name = str(body.name, 40);
+    if (!name) throw new UserError('Dê um nome à categoria.');
+    const pos = get('SELECT COALESCE(MAX(position), 0) + 1 AS n FROM categories').n;
+    return { id: Number(run('INSERT INTO categories (slug, name, position) VALUES (?, ?, ?)', uniqueSlug('categories', name), name, pos).lastInsertRowid) };
+  }],
+  ['PUT', /^\/api\/admin\/categorias\/(\d+)$/, ({ params, body }) => {
+    const name = str(body.name, 40);
+    if (!name) throw new UserError('Dê um nome à categoria.');
+    tx(() => {
+      run('UPDATE categories SET name = ? WHERE id = ?', name, Number(params[0]));
+      for (const p of all('SELECT * FROM products WHERE category_id = ?', Number(params[0]))) run('UPDATE products SET search = ? WHERE id = ?', searchText(p, name), p.id);
+    });
+    return { ok: true };
+  }],
+  ['DELETE', /^\/api\/admin\/categorias\/(\d+)$/, ({ params }) => {
+    if (get('SELECT 1 FROM products WHERE category_id = ?', Number(params[0]))) throw new UserError('Esta categoria ainda tem produtos. Mude-os de categoria antes de apagar.', 409);
+    run('DELETE FROM categories WHERE id = ?', Number(params[0]));
+    return { ok: true };
+  }],
+
+  ['GET', /^\/api\/admin\/pedidos$/, ({ url }) => {
+    const status = url.searchParams.get('status') ?? '';
+    const q = `%${(url.searchParams.get('q') ?? '').trim().slice(0, 60).replace(/[!%_]/g, '!$&')}%`;
+    return db.prepare(`SELECT * FROM orders WHERE (? = '' OR status = ?) AND (code LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!') ORDER BY id DESC LIMIT 200`)
+      .all(status, status, q, q, q).map(orderView);
+  }],
+  ['POST', /^\/api\/admin\/pedidos\/(\d+)\/(enviar|entregar|cancelar|conferir|aprovar|ok)$/, async ({ params, body }) => {
+    const o = orderOr404(params[0]);
+    const need = (...st) => { if (!st.includes(o.status)) throw new UserError(`Este pedido está como "${STATUS[o.status]}". Atualize a página.`, 409); };
+    switch (params[1]) {
+      case 'enviar': need('pago', 'enviado'); run("UPDATE orders SET status = 'enviado', tracking = ? WHERE id = ?", str(body.tracking, 200), o.id); break;
+      case 'entregar': need('enviado'); run("UPDATE orders SET status = 'entregue' WHERE id = ?", o.id); break;
+      case 'cancelar': need('pendente'); cancelOrder(o.id); break;
+      case 'aprovar': need('pendente', 'cancelado'); markPaid(o.id); break;
+      case 'ok': run("UPDATE orders SET alert = '' WHERE id = ?", o.id); break;
+      case 'conferir':
+        if (!paymentsReady) throw new UserError('O Mercado Pago ainda não está conectado.');
+        try { await syncOrder(o); } catch (e) { console.error('[conferir]', e.message); throw new UserError('O Mercado Pago não respondeu. Tente de novo em instantes.', 502); }
+        break;
+    }
+    return orderView(orderOr404(o.id));
+  }],
+
+  ['GET', /^\/api\/admin\/cupons$/, () => all('SELECT * FROM coupons ORDER BY active DESC, code')],
+  ['POST', /^\/api\/admin\/cupons$/, ({ body }) => {
+    const code = str(body.code, 30).toUpperCase();
+    if (!/^[A-Z0-9_-]{3,30}$/.test(code)) throw new UserError('O código precisa ter de 3 a 30 letras ou números, sem espaço nem acento.');
+    run('INSERT INTO coupons (code, percent, min_total, active) VALUES (?, ?, ?, ?) ON CONFLICT (code) DO UPDATE SET percent = excluded.percent, min_total = excluded.min_total, active = excluded.active',
+      code, int(body.percent, 1, 90, 'Desconto'), int(body.min_total ?? 0, 0, 100_000_000, 'Compra mínima'), body.active === false ? 0 : 1);
+    return { ok: true };
+  }],
+  ['DELETE', /^\/api\/admin\/cupons\/([A-Z0-9_-]+)$/, ({ params }) => { run('DELETE FROM coupons WHERE code = ?', params[0]); return { ok: true }; }],
+
+  ['GET', /^\/api\/admin\/avaliacoes$/, () => all('SELECT r.*, p.name AS product FROM reviews r JOIN products p ON p.id = r.product_id ORDER BY r.approved, r.id DESC LIMIT 200')],
+  ['PATCH', /^\/api\/admin\/avaliacoes\/(\d+)$/, ({ params, body }) => { run('UPDATE reviews SET approved = ? WHERE id = ?', body.approved ? 1 : 0, Number(params[0])); return { ok: true }; }],
+
+  ['GET', /^\/api\/admin\/config$/, () => ({ ...settings(), payments_ready: paymentsReady })],
+  ['PUT', /^\/api\/admin\/config$/, ({ body }) => { saveSettings(cleanSettings(body)); return { ok: true }; }],
+];
