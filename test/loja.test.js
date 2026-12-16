@@ -280,4 +280,7 @@ test('produção: sem exemplos, endereço único e IP informado pela hospedagem'
   for (let i = 0; i < 9; i++) await tryLogin('198.51.100.1');
   assert.equal((await tryLogin('198.51.100.1')).status, 429);
   assert.equal((await tryLogin('198.51.100.2')).status, 403);
+  // Limite geral: muitas tentativas de endereços diferentes também são barradas.
+  for (let i = 3; i < 60; i++) await tryLogin(`198.51.100.${i}`);
+  assert.equal((await tryLogin('198.51.100.250')).status, 429);
 });
