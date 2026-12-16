@@ -1,0 +1,326 @@
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const digits = (s) => String(s ?? '').replace(/\D/g, '');
+
+const store = {
+  get(k, fallback) { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* navegação privada sem armazenamento */ } },
+};
+
+async function api(path, body) {
+  let res;
+  try {
+    res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch { throw new Error('Sem conexão. Confira sua internet e tente de novo.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Algo deu errado. Tente de novo.'), { status: res.status });
+  return data;
+}
+
+let toastTimer;
+function toast(message, link) {
+  const t = $('.toast');
+  t.innerHTML = esc(message) + (link ? `<a href="${esc(link[0])}">${esc(link[1])}</a>` : '');
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 4000);
+}
+
+// ---------- Carrinho no navegador: só código da opção e quantidade ----------
+const cart = {
+  items: () => store.get('carrinho', []).filter((i) => i && i.v && i.q > 0),
+  save(items) { store.set('carrinho', items); this.badge(); },
+  add(v, q) {
+    const items = this.items();
+    const found = items.find((i) => i.v === v);
+    if (found) found.q = Math.min(10, found.q + q); else items.push({ v, q });
+    this.save(items);
+  },
+  set(v, q) { this.save(this.items().map((i) => (i.v === v ? { v, q } : i)).filter((i) => i.q > 0)); },
+  badge() {
+    const n = this.items().reduce((s, i) => s + i.q, 0);
+    const b = $('.cart-n');
+    if (b) { b.textContent = n; b.hidden = !n; }
+  },
+};
+cart.badge();
+addEventListener('storage', () => cart.badge());
+
+// ---------- Favoritos ----------
+const favs = () => store.get('favoritos', []);
+function paintFavs() {
+  const set = new Set(favs());
+  $$('[data-fav]').forEach((b) => b.setAttribute('aria-pressed', set.has(Number(b.dataset.fav))));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fav]');
+  if (!b) return;
+  const id = Number(b.dataset.fav);
+  const had = favs().includes(id);
+  store.set('favoritos', had ? favs().filter((x) => x !== id) : [id, ...favs()].slice(0, 48));
+  paintFavs();
+  toast(had ? 'Removido dos favoritos.' : 'Salvo nos favoritos.', had ? null : ['/favoritos', 'Ver favoritos']);
+});
+paintFavs();
+
+const favPage = $('[data-favs]');
+if (favPage) {
+  const ids = favs();
+  const empty = () => { $('.empty', favPage).hidden = false; };
+  if (!ids.length) empty();
+  else api(`/api/cards?ids=${ids.join(',')}`).then((r) => { if (!r.ids.length) return empty(); $('.grid', favPage).outerHTML = r.html; paintFavs(); }).catch((e) => toast(e.message));
+}
+
+const recent = $('[data-recent]');
+if (recent) {
+  const ids = store.get('vistos', []).slice(0, 4);
+  if (ids.length) api(`/api/cards?ids=${ids.join(',')}`).then((r) => { if (r.ids.length) { $('.grid', recent).outerHTML = r.html; recent.hidden = false; paintFavs(); } }).catch(() => {});
+}
+
+// ---------- Busca com sugestões ----------
+const search = $('.search');
+if (search) {
+  const input = $('input', search);
+  const box = $('.suggest', search);
+  let timer;
+  let last = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const turn = ++last;
+    timer = setTimeout(async () => {
+      const q = input.value.trim();
+      const items = q.length < 2 ? [] : await api(`/api/sugestoes?q=${encodeURIComponent(q)}`).catch(() => []);
+      if (turn !== last) return;
+      box.innerHTML = items.map((p) => `<a href="/p/${esc(p.slug)}"><img src="${esc(p.image || '/icone.svg')}" alt="" width="44" height="44"><span>${esc(p.name)}</span><b>${brl(p.price)}</b></a>`).join('');
+      box.hidden = !items.length;
+    }, 180);
+  });
+  search.addEventListener('keydown', (e) => {
+    const links = $$('a', box);
+    if (e.key === 'Escape') { box.hidden = true; input.focus(); }
+    if (box.hidden || !links.length || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    const at = links.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+    (links[at] ?? input).focus();
+  });
+  document.addEventListener('click', (e) => { if (!search.contains(e.target)) box.hidden = true; });
+}
+
+const filters = $('[data-filters]');
+if (filters) {
+  filters.addEventListener('change', (e) => { if (e.target.matches('select, [type=checkbox]')) filters.requestSubmit(); });
+  filters.addEventListener('submit', () => $$('input, select', filters).forEach((i) => { if (!i.value) i.disabled = true; }));
+  addEventListener('pageshow', () => $$('input, select', filters).forEach((i) => { i.disabled = false; }));
+}
+
+// ---------- Máscaras ----------
+const MASKS = {
+  cep: (d) => d.slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2'),
+  cpf: (d) => d.slice(0, 11).replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2').replace(/(\.\d{3})(\d{1,2})$/, '$1-$2'),
+  phone: (d) => d.slice(0, 11).replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{4,5})(\d{4})$/, '$1-$2'),
+};
+document.addEventListener('input', (e) => {
+  const mask = MASKS[e.target.dataset?.mask ?? (e.target.name === 'cep' ? 'cep' : '')];
+  if (mask && e.inputType !== 'deleteContentBackward') e.target.value = mask(digits(e.target.value));
+});
+
+const shipText = (s) => `${s.price ? brl(s.price) : 'Frete grátis'} para ${s.uf}, em até ${s.days} dias úteis`;
+
+// ---------- Página do produto ----------
+const product = $('[data-product]');
+if (product) {
+  const id = Number(product.dataset.product);
+  store.set('vistos', [id, ...store.get('vistos', []).filter((x) => x !== id)].slice(0, 12));
+  $$('[data-thumb]').forEach((b) => b.addEventListener('click', () => {
+    $('#foto').src = b.dataset.thumb;
+    $$('[data-thumb]').forEach((x) => x.removeAttribute('aria-current'));
+    b.setAttribute('aria-current', 'true');
+  }));
+  const form = $('[data-buy]');
+  const note = $('[data-stock-note]');
+  const refresh = () => {
+    const v = $('input[name=v]:checked', form);
+    if (!v) return;
+    const stock = Number(v.dataset.stock);
+    note.textContent = stock <= 3 ? (stock === 1 ? 'Última unidade' : `Restam ${stock} unidades`) : '';
+    $$('option', form).forEach((o) => { o.disabled = Number(o.value) > stock; });
+    if (Number(form.q.value) > stock) form.q.value = String(stock);
+  };
+  form?.addEventListener('change', refresh);
+  if (form) refresh();
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('input[name=v]:checked', form);
+    if (!v) { note.textContent = 'Escolha um tamanho para continuar.'; form.scrollIntoView({ block: 'center' }); return; }
+    cart.add(Number(v.value), Number(form.q.value));
+    if (e.submitter?.name === 'go') location.href = '/checkout';
+    else toast('Produto no carrinho.', ['/carrinho', 'Ver carrinho']);
+  });
+  $('[data-buybar]')?.addEventListener('click', () => form.requestSubmit($('[name=go]', form)));
+  $('[data-share]').addEventListener('click', async () => {
+    const data = { title: document.title, url: location.href };
+    try {
+      if (navigator.share) await navigator.share(data);
+      else { await navigator.clipboard.writeText(data.url); toast('Link copiado.'); }
+    } catch { /* a pessoa fechou a janela de compartilhar */ }
+  });
+  const ship = $('[data-ship]');
+  ship.cep.value = store.get('cep', '');
+  ship.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const out = $('p', ship);
+    try {
+      const r = await api(`/api/frete?cep=${digits(ship.cep.value)}&total=${ship.dataset.ship}`);
+      store.set('cep', ship.cep.value);
+      out.className = ''; out.textContent = shipText(r);
+    } catch (err) { out.className = 'err'; out.textContent = err.message; }
+  });
+}
+
+function totalsHtml(q, withShipping = true) {
+  return `<dl><div><dt>Produtos</dt><dd>${brl(q.subtotal)}</dd></div>
+    ${q.couponValue ? `<div class="ok-text"><dt>Cupom ${esc(q.coupon.code)}</dt><dd>-${brl(q.couponValue)}</dd></div>` : ''}
+    ${q.pixValue ? `<div class="ok-text"><dt>Desconto no Pix</dt><dd>-${brl(q.pixValue)}</dd></div>` : ''}
+    ${withShipping ? `<div><dt>Frete</dt><dd>${q.shipping ? (q.shipping.price ? brl(q.shipping.price) : 'Grátis') : 'Informe o CEP'}</dd></div>` : ''}
+    <div class="tot"><dt>Total</dt><dd>${brl(q.total)}</dd></div></dl>`;
+}
+
+// ---------- Carrinho ----------
+const cartPage = $('[data-cart]');
+if (cartPage) {
+  const body = $('[data-cart-body]');
+  const draw = async () => {
+    const items = cart.items();
+    const empty = '<div class="empty"><h2>Seu carrinho está vazio</h2><p>Os produtos que você adicionar aparecem aqui.</p><a class="btn dark" href="/ofertas">Ver ofertas</a></div>';
+    if (!items.length) { body.innerHTML = empty; return; }
+    let q;
+    try { q = await api('/api/carrinho', { items, cep: store.get('cep', ''), coupon: store.get('cupom', '') }); } catch (e) {
+      body.innerHTML = `<p class="err">${esc(e.message)}</p><button class="btn line" data-retry>Tentar de novo</button>`;
+      $('[data-retry]').addEventListener('click', draw);
+      return;
+    }
+    if (!q.lines.length) { cart.save([]); body.innerHTML = `<p>Os produtos que estavam aqui saíram da loja.</p>${empty}`; return; }
+    if (q.lines.length !== items.length) cart.save(q.lines.map((l) => ({ v: l.variant_id, q: l.wanted })));
+    body.innerHTML = `<div class="cart-grid"><ul class="lines">${q.lines.map((l) => `<li>
+      <img src="${esc(l.image || '/icone.svg')}" alt="" width="88" height="88"><div><b><a href="/p/${esc(l.slug)}">${esc(l.name)}</a></b><span>${esc(l.label)}</span>
+      ${!l.stock ? '<span class="warn">Esgotou. Remova para continuar.</span>' : l.qty < l.wanted ? `<span class="warn">Só restam ${l.stock}. Ajuste a quantidade.</span>` : ''}
+      <div class="acts">${l.stock ? `<label>Qtd. <select data-q="${l.variant_id}">${l.qty < l.wanted ? `<option selected disabled>${l.wanted}</option>` : ''}${Array.from({ length: Math.min(10, l.stock) }, (_, i) => `<option ${i + 1 === l.wanted ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>` : ''}
+      <button class="link" data-del="${l.variant_id}" aria-label="Remover ${esc(l.name)}">Remover</button></div></div>
+      <strong>${brl(l.price * (l.qty || 1))}</strong></li>`).join('')}</ul>
+      <aside class="sum"><h2>Resumo</h2>${totalsHtml(q)}
+      ${q.missing_for_free ? `<p class="fine">Faltam ${brl(q.missing_for_free)} para o frete grátis.</p>` : ''}
+      <form data-cep><label for="c-cep">CEP</label><div class="mini"><input id="c-cep" name="cep" inputmode="numeric" maxlength="9" value="${esc(store.get('cep', ''))}"><button class="btn line">Calcular</button></div>${q.shipping ? `<p class="fine">${esc(shipText(q.shipping))}</p>` : store.get('cep', '') ? '<p class="err">CEP não encontrado.</p>' : ''}</form>
+      <form data-coupon><label for="c-cup">Cupom de desconto</label><div class="mini"><input id="c-cup" name="coupon" maxlength="30" value="${esc(store.get('cupom', ''))}"><button class="btn line">Aplicar</button></div>${q.coupon?.error ? `<p class="err">${esc(q.coupon.error)}</p>` : ''}</form>
+      <a class="btn gold" href="/checkout" data-next>Continuar para pagamento</a><a class="btn" href="/">Continuar comprando</a></aside></div>`;
+    const blocked = q.lines.some((l) => l.qty < l.wanted);
+    $('[data-next]').addEventListener('click', (e) => { if (blocked) { e.preventDefault(); toast('Ajuste os itens em vermelho para continuar.'); } });
+  };
+  body.addEventListener('change', (e) => { if (e.target.dataset.q) { cart.set(Number(e.target.dataset.q), Number(e.target.value)); draw(); } });
+  body.addEventListener('click', (e) => { if (e.target.dataset.del) { cart.set(Number(e.target.dataset.del), 0); draw(); } });
+  body.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (e.target.matches('[data-cep]')) store.set('cep', e.target.cep.value);
+    if (e.target.matches('[data-coupon]')) store.set('cupom', e.target.coupon.value.trim().toUpperCase());
+    draw();
+  });
+  draw();
+}
+
+// ---------- Finalização ----------
+const checkout = $('[data-checkout]');
+if (checkout) {
+  const form = $('form', checkout);
+  const btn = $('[type=submit]', form);
+  const err = $('.form-err', form);
+  let quote;
+  let turn = 0;
+  // Os campos vêm de elements: form.method seria o atributo do formulário.
+  const field = (n) => form.elements[n];
+  const payMethod = () => $('input[name=method]:checked', form).value;
+  const refresh = async () => {
+    const mine = ++turn;
+    const items = cart.items();
+    if (!items.length) { location.replace('/carrinho'); return; }
+    try {
+      const q = await api('/api/carrinho', { items, cep: field('cep').value, coupon: store.get('cupom', ''), method: payMethod() });
+      if (mine !== turn) return;
+      quote = q;
+      $('[data-sum]').innerHTML = q.lines.map((l) => `<p class="line-mini"><span>${l.qty}x ${esc(l.name)} (${esc(l.label)})</span><span>${brl(l.price * l.qty)}</span></p>`).join('') + totalsHtml(q)
+        + (q.shipping ? `<p class="fine">Entrega em até ${q.shipping.days} dias úteis depois da aprovação.</p>` : '')
+        + (q.coupon?.error ? `<p class="err">Cupom ${esc(q.coupon.code)}: ${esc(q.coupon.error)}</p>` : '');
+    } catch (e) { err.textContent = e.message; }
+    btn.textContent = payMethod() === 'pix' ? 'Pagar com Pix' : 'Pagar com cartão';
+  };
+  const lookup = async () => {
+    const cep = digits(field('cep').value);
+    if (cep.length !== 8) return;
+    store.set('cep', field('cep').value);
+    refresh();
+    try {
+      const a = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`, { referrerPolicy: 'no-referrer' })).json();
+      if (a.erro) return;
+      for (const [k, v] of [['street', a.logradouro], ['district', a.bairro], ['city', a.localidade]]) if (v) field(k).value = v;
+      if (a.logradouro && document.activeElement === field('cep')) field('number').focus();
+    } catch { /* sem o ViaCEP, a pessoa digita o endereço */ }
+  };
+  field('cep').value = store.get('cep', '');
+  field('cep').addEventListener('input', lookup);
+  form.addEventListener('change', (e) => { if (e.target.name === 'method') refresh(); });
+  form.addEventListener('input', (e) => e.target.removeAttribute('aria-invalid'));
+  if (field('cep').value) lookup(); else refresh();
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.textContent = '';
+    const bad = $$('input', form).filter((i) => !i.checkValidity());
+    bad.forEach((i) => i.setAttribute('aria-invalid', 'true'));
+    if (bad.length) { err.textContent = 'Preencha os campos marcados em vermelho.'; bad[0].focus(); return; }
+    if (!quote?.shipping) { err.textContent = 'Confira o CEP: não conseguimos calcular o frete.'; field('cep').focus(); return; }
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = 'Criando seu pedido';
+    const data = Object.fromEntries(new FormData(form));
+    try {
+      const r = await api('/api/pedidos', { ...data, items: cart.items(), coupon: quote.coupon?.error ? '' : store.get('cupom', ''), expected_total: quote.total });
+      cart.save([]);
+      store.set('cupom', '');
+      location.href = r.url;
+    } catch (ex) {
+      await refresh();
+      err.textContent = ex.message;
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  });
+}
+
+// ---------- Pedido ----------
+const order = $('[data-order]');
+if (order) {
+  const base = `/api/pedido/${order.dataset.order}`;
+  $('[data-copy]')?.addEventListener('click', async () => {
+    const t = $('textarea[readonly]');
+    try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); }
+    toast('Código Pix copiado.');
+  });
+  $('[data-simulate]')?.addEventListener('click', async () => { try { await api(`${base}/simular`, {}); location.reload(); } catch (e) { toast(e.message); } });
+  $$('[data-rate]').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api(`${base}/avaliar`, { product_id: Number(f.dataset.rate), rating: Number(f.elements.rating.value), text: f.elements.text.value });
+      f.outerHTML = '<span>Avaliação enviada. Obrigado!</span>';
+    } catch (ex) { toast(ex.message); }
+  }));
+  if (order.dataset.status === 'pendente') {
+    const poll = async () => {
+      if (!document.hidden) {
+        try { if ((await api(base)).status !== 'pendente') return location.reload(); } catch { /* tenta de novo no próximo ciclo */ }
+      }
+      setTimeout(poll, 10000);
+    };
+    setTimeout(poll, 10000);
+  }
+}

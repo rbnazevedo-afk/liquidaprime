@@ -1,0 +1,266 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join, extname } from 'node:path';
+import { all, get, run, settings, categories, listProducts, productBy, UPLOAD_DIR } from './db.js';
+import { UserError, rateLimit, normalize } from './util.js';
+import * as pages from './pages.js';
+import { quote, createOrder, shippingFor, orderByToken, itemsOf, markPaid, syncOrder, paymentNotice, expireOrders } from './orders.js';
+import { simulated, paymentsReady, validSignature, BASE_URL, PRODUCTION } from './payments.js';
+import { adminRoutes, isAdmin, announceSetup, cleanPhotos } from './admin.js';
+import { illustration } from './illustrations.js';
+
+if (PRODUCTION && !BASE_URL.startsWith('https://')) {
+  console.error('Em produção, BASE_URL precisa ser o endereço https da loja. Confira o arquivo .env.');
+  process.exit(1);
+}
+
+const BASE_HOST = BASE_URL ? new URL(BASE_URL).host : '';
+const PUBLIC_DIR = join(import.meta.dirname, '..', 'public');
+const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const STATIC = new Set(['/loja.css', '/loja.js', '/admin.css', '/admin.js', '/icone.svg']);
+
+const SECURITY = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  ...(BASE_URL.startsWith('https://') && { 'Strict-Transport-Security': 'max-age=31536000' }),
+};
+
+const page = (res, body, status = 200, headers = {}) => { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...headers }); res.end(body); };
+const json = (res, data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); };
+const redirect = (res, to) => { res.writeHead(303, { Location: to }); res.end(); };
+const notFound = (res) => page(res, pages.messagePage('Página não encontrada', 'O endereço pode ter mudado ou o produto saiu da loja.'), 404);
+
+async function readBody(req, limit) {
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > limit) throw new UserError('O arquivo é grande demais.', 413);
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks);
+}
+
+// Barreira contra pedidos forjados por outros sites (CSRF).
+function sameOrigin(req) {
+  const site = req.headers['sec-fetch-site'];
+  if (site) return site === 'same-origin' || site === 'none';
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try { return [req.headers.host, BASE_HOST].includes(new URL(origin).host); } catch { return false; }
+}
+
+// TRUST_PROXY: nome do cabeçalho em que a hospedagem informa o IP do cliente, ou 1 para X-Forwarded-For.
+const PROXY = (process.env.TRUST_PROXY ?? '').toLowerCase();
+const IP_HEADER = PROXY === '1' ? 'x-forwarded-for' : PROXY;
+const clientIp = (req) => (IP_HEADER && String(req.headers[IP_HEADER] ?? '').split(',').pop().trim()) || req.socket.remoteAddress;
+const orderOr404 = (token) => orderByToken(token) ?? (() => { throw new UserError('Pedido não encontrado.', 404); })();
+
+async function refresh(order) {
+  if (paymentsReady && order.status === 'pendente' && Date.now() - order.checked > 8000) {
+    try { await syncOrder(order); } catch (e) { console.error(`[consulta] ${order.code}:`, e.message); }
+    return orderByToken(order.token);
+  }
+  return order;
+}
+
+const shopApi = [
+  ['POST', /^\/api\/carrinho$/, ({ body }) => quote(body)],
+  ['GET', /^\/api\/frete$/, ({ url }) => {
+    const r = shippingFor(url.searchParams.get('cep'), Number(url.searchParams.get('total')) || 0);
+    if (!r) throw new UserError('CEP não encontrado. Confira os 8 números.');
+    return r;
+  }],
+  ['GET', /^\/api\/sugestoes$/, ({ url }) => {
+    const q = (url.searchParams.get('q') ?? '').slice(0, 80);
+    return normalize(q).length < 2 ? [] : listProducts({ q, limit: 6 }).items.map((p) => ({ name: p.name, slug: p.slug, price: p.price, image: p.images[0] }));
+  }],
+  ['GET', /^\/api\/cards$/, ({ url }) => {
+    const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number).filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 48);
+    const found = new Map(listProducts({ ids, limit: 48 }).items.map((p) => [p.id, p]));
+    const items = ids.map((i) => found.get(i)).filter(Boolean);
+    return { ids: items.map((p) => p.id), html: String(pages.grid(items)) };
+  }],
+  ['POST', /^\/api\/pedidos$/, async ({ body, ip }) => {
+    rateLimit(`pedido:${ip}`, 12, 10 * 60_000);
+    const o = await createOrder(body);
+    return { url: `/pedido/${o.token}` };
+  }],
+  ['GET', /^\/api\/pedido\/([\w-]{32})$/, async ({ params }) => ({ status: (await refresh(orderOr404(params[0]))).status })],
+  ['POST', /^\/api\/pedido\/([\w-]{32})\/simular$/, ({ params }) => {
+    if (!simulated) throw new UserError('Disponível só no modo de teste.', 403);
+    markPaid(orderOr404(params[0]).id, 'teste');
+    return { ok: true };
+  }],
+  ['POST', /^\/api\/pedido\/([\w-]{32})\/avaliar$/, ({ params, body }) => {
+    const o = orderOr404(params[0]);
+    const productId = Number(body.product_id);
+    const rating = Number(body.rating);
+    if (o.status !== 'entregue' || !itemsOf(o.id).some((i) => i.product_id === productId)) throw new UserError('Você poderá avaliar depois de receber o produto.', 403);
+    if (![1, 2, 3, 4, 5].includes(rating)) throw new UserError('Escolha uma nota de 1 a 5.');
+    if (!get('SELECT 1 FROM products WHERE id = ?', productId)) throw new UserError('Este produto saiu da loja.', 410);
+    run('INSERT OR IGNORE INTO reviews (product_id, order_id, name, rating, text, created) VALUES (?, ?, ?, ?, ?, ?)',
+      productId, o.id, o.name.split(' ')[0], rating, String(body.text ?? '').trim().slice(0, 600), Date.now());
+    return { ok: true };
+  }],
+];
+
+async function handleApi(ctx, routes, admin) {
+  const { req, res, url } = ctx;
+  for (const [method, pattern, fn, open] of routes) {
+    const m = method === req.method && url.pathname.match(pattern);
+    if (!m) continue;
+    if (admin && !open && !isAdmin(req)) throw new UserError('Sua sessão terminou. Entre de novo.', 401);
+    if (method !== 'GET') {
+      if (!sameOrigin(req)) throw new UserError('Pedido recusado.', 403);
+      if (url.pathname === '/api/admin/fotos') ctx.buffer = await readBody(req, 8_000_000);
+      else {
+        const text = (await readBody(req, 200_000)).toString('utf8');
+        try { ctx.body = text ? JSON.parse(text) : {}; } catch { throw new UserError('Dados inválidos.'); }
+        if (ctx.body === null || typeof ctx.body !== 'object') throw new UserError('Dados inválidos.');
+      }
+    }
+    ctx.params = m.slice(1);
+    return json(res, await fn(ctx));
+  }
+  throw new UserError('Endereço não encontrado.', 404);
+}
+
+async function serveFile(res, path, cache) {
+  try {
+    const data = await readFile(path);
+    res.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream', 'Cache-Control': cache });
+    res.end(data);
+  } catch { notFound(res); }
+}
+
+function sitemap() {
+  const urls = ['/', '/ofertas', ...categories().filter((c) => c.n).map((c) => `/c/${c.slug}`),
+    ...all('SELECT slug FROM products WHERE active = 1').map((p) => `/p/${p.slug}`), ...pages.INFO.map((s) => `/${s}`)];
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${BASE_URL}${u}</loc></url>`).join('')}</urlset>`;
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://loja');
+  const path = url.pathname;
+  const ctx = { req, res, url, ip: clientIp(req), body: {} };
+  for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
+
+  if (path === '/saude') { get('SELECT 1 AS ok'); return json(res, { ok: true }); }
+  // Um endereço só: www, sem www e o endereço da hospedagem levam ao domínio oficial.
+  const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '');
+  if (PRODUCTION && host !== BASE_HOST && (req.method === 'GET' || req.method === 'HEAD')) {
+    res.writeHead(301, { Location: BASE_URL + path.replace(/^\/+/, '/') + url.search, 'Cache-Control': 'no-cache' });
+    return res.end();
+  }
+
+  if (path.startsWith('/api/admin/')) return handleApi(ctx, adminRoutes, true);
+  if (path.startsWith('/api/')) return handleApi(ctx, shopApi, false);
+
+  if (req.method === 'POST' && path === '/webhooks/mercadopago') {
+    let body = {};
+    try { body = JSON.parse((await readBody(req, 50_000)).toString('utf8') || '{}') ?? {}; } catch { /* alguns avisos chegam sem corpo */ }
+    const type = url.searchParams.get('type') ?? url.searchParams.get('topic') ?? body.type;
+    const id = String(url.searchParams.get('data.id') ?? body.data?.id ?? url.searchParams.get('id') ?? '');
+    if (!paymentsReady || type !== 'payment' || !/^\d{1,30}$/.test(id)) return json(res, { ok: true });
+    if (!validSignature(req, id)) return json(res, { error: 'assinatura inválida' }, 401);
+    try { await paymentNotice(id); } catch (e) {
+      console.error('[aviso]', e.message);
+      // 404: pagamento inexistente (ex.: simulação). Os demais erros pedem nova tentativa.
+      if (e.status !== 404) return json(res, { error: 'tente de novo' }, 500);
+    }
+    return json(res, { ok: true });
+  }
+
+  if (req.method === 'POST' && path === '/rastrear') {
+    if (!sameOrigin(req)) throw new UserError('Pedido recusado.', 403);
+    rateLimit(`rastrear:${ctx.ip}`, 15, 10 * 60_000);
+    const f = new URLSearchParams((await readBody(req, 10_000)).toString('utf8'));
+    const o = get('SELECT token FROM orders WHERE code = ? AND email = ?', (f.get('code') ?? '').trim().toUpperCase(), (f.get('email') ?? '').trim().toLowerCase());
+    return o ? redirect(res, `/pedido/${o.token}`) : page(res, pages.trackPage('Não achamos um pedido com esse número e e-mail. Confira os dois e tente de novo.'), 404);
+  }
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+
+  if (STATIC.has(path)) return serveFile(res, join(PUBLIC_DIR, path.slice(1)), 'no-cache');
+  let m;
+  if ((m = path.match(/^\/fotos\/([a-f0-9]{32}\.(?:webp|jpg|png))$/))) return serveFile(res, join(UPLOAD_DIR, m[1]), 'public, max-age=31536000, immutable');
+  if ((m = path.match(/^\/exemplo\/([a-z]+)-([0-9a-f]{6})\.svg$/))) {
+    const svg = illustration(m[1], m[2]);
+    if (!svg) return notFound(res);
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600' });
+    return res.end(svg);
+  }
+
+  if (path === '/') return page(res, pages.home());
+  if (path === '/ofertas') return page(res, pages.listing({ url, offer: true }));
+  if (path === '/busca') return page(res, pages.listing({ url }));
+  if ((m = path.match(/^\/c\/([a-z0-9-]+)$/))) {
+    const category = get('SELECT * FROM categories WHERE slug = ?', m[1]);
+    return category ? page(res, pages.listing({ url, category })) : notFound(res);
+  }
+  if ((m = path.match(/^\/p\/([a-z0-9-]+)$/))) {
+    const p = productBy('slug', m[1]);
+    return p && (p.active || isAdmin(req)) ? page(res, pages.productPage(p)) : notFound(res);
+  }
+  if (path === '/carrinho') return page(res, pages.cartPage());
+  if (path === '/checkout') return page(res, pages.checkoutPage());
+  if (path === '/favoritos') return page(res, pages.favoritesPage());
+  if (path === '/rastrear') return page(res, pages.trackPage());
+  if ((m = path.match(/^\/pedido\/([\w-]{32})$/))) {
+    const o = orderByToken(m[1]);
+    // O endereço do pedido é secreto: não vai para outros sites nem fica em cache.
+    return o ? page(res, pages.orderPage(await refresh(o)), 200, { 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' }) : notFound(res);
+  }
+  if (path === '/admin') return serveAdmin(res);
+  if (path === '/robots.txt') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    return res.end(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /carrinho\nDisallow: /checkout\nDisallow: /pedido/\n${BASE_URL ? `Sitemap: ${BASE_URL}/sitemap.xml\n` : ''}`);
+  }
+  if (path === '/sitemap.xml') { res.writeHead(200, { 'Content-Type': 'application/xml' }); return res.end(sitemap()); }
+  const info = pages.infoPage(path.slice(1));
+  return info ? page(res, info) : notFound(res);
+}
+
+const serveAdmin = (res) => page(res, `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Painel da loja</title><link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;700&family=Sofia+Sans+Extra+Condensed:wght@700;800;900&display=swap">
+<link rel="stylesheet" href="/admin.css"><script src="/admin.js" defer></script></head><body><div id="app"></div><div class="toast" role="status" aria-live="polite"></div></body></html>`);
+
+const server = createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    const known = e instanceof UserError;
+    if (!known) console.error('[erro]', req.method, req.url.split('?')[0], e);
+    if (res.headersSent) return res.destroy();
+    const status = known ? e.status : 500;
+    const message = known ? e.message : 'Algo deu errado do nosso lado. Tente de novo em instantes.';
+    if (status === 413) res.setHeader('Connection', 'close');
+    if (req.url.startsWith('/api/')) json(res, { error: message }, status);
+    else page(res, pages.messagePage('Não deu certo', message), status);
+  });
+});
+
+const port = Number(process.env.PORT) || 3000;
+server.on('error', (e) => {
+  console.error(e.code === 'EADDRINUSE' ? `\n  A loja já está aberta em outra janela: http://localhost:${port}\n` : e);
+  process.exit(1);
+});
+// No computador, só a própria máquina acessa. Na hospedagem, aceita conexões de fora.
+server.listen(port, PRODUCTION ? '0.0.0.0' : '127.0.0.1', () => {
+  console.log(`\n  ${settings().store_name} no ar: http://localhost:${server.address().port}`);
+  console.log(`  Painel: http://localhost:${server.address().port}/admin`);
+  if (simulated) console.log('  Modo de teste: os pagamentos são simulados.');
+  if (PRODUCTION && !paymentsReady) console.log('  ATENÇÃO: falta MP_ACCESS_TOKEN. A loja não consegue receber pagamentos.');
+  announceSetup();
+});
+
+let expiring = false;
+setInterval(async () => {
+  if (expiring) return;
+  expiring = true;
+  try { await expireOrders(); } finally { expiring = false; }
+}, 60_000).unref();
+setInterval(() => cleanPhotos().catch((e) => console.error('[fotos]', e.message)), 6 * 3_600_000).unref();
+
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { server.close(); process.exit(0); });
