@@ -40,8 +40,9 @@ h2 { font-size: 2rem; }
 /* Topo */
 .top { background: #000; color: #fff; position: sticky; top: 0; z-index: 20; }
 .top-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2rem; padding-block: .75rem; }
-.logo { display: flex; align-items: center; gap: .375rem; text-decoration: none; font: 900 2.125rem/1 var(--cond); color: var(--gold); }
-.logo-i { width: 2.125rem; height: 2.125rem; }
+.logo { display: flex; align-items: center; text-decoration: none; }
+.logo img { display: block; height: 4rem; width: auto; }
+.foot-logo { display: block; width: 9rem; height: auto; margin-bottom: 1rem; }
 .search { position: relative; display: flex; background: #fff; border-radius: 4px; color: var(--ink); }
 .search input { flex: 1; min-width: 0; border: 0; background: none; padding: .625rem .875rem; min-height: 2.75rem; }
 .search button { border: 0; background: var(--gold); width: 3.25rem; display: grid; place-items: center; border-radius: 0 4px 4px 0; }
@@ -265,7 +266,7 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .wrap { width: calc(100% - 2rem); }
   .top { position: static; }
   .top-row { grid-template-columns: 1fr auto; gap: .5rem 1rem; padding-block: .5rem .75rem; }
-  .logo { font-size: 1.75rem; } .logo-i { width: 1.75rem; height: 1.75rem; }
+  .logo img { height: 3rem; }
   .search { grid-column: 1 / -1; grid-row: 2; }
   .actions { gap: .25rem; }
   .actions a { width: 2.75rem; height: 2.75rem; place-content: center; }
