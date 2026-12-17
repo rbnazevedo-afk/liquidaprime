@@ -1,0 +1,61 @@
+# LiquidaPrime: problemas conhecidos e decisões
+
+Atualize este arquivo ao fim de cada rodada: marque o que foi resolvido (com o PR) e registre
+decisões novas do Ruben. Decisão registrada aqui não se reabre sem ele pedir.
+
+## Problemas já encontrados (17/12/2026)
+
+Lista do Ruben, olhando o site no ar. "Código" diz o que foi conferido no repositório.
+
+| # | Problema | Código (17/12) | Regra |
+|---|---|---|---|
+| 1 | Produto "Teste 2" (R$ 2,00) e marca "Teste" publicados | São dados de produção (painel), não código. Resolver no painel, com ok do Ruben: desativar, não apagar | — |
+| 2 | Home com 25 cards e só 17 produtos únicos | `home()` monta pódio + "Mais ofertas" + "Mais vendidos" + uma prateleira por categoria, sem evitar repetição | H4 |
+| 3 | Pódio ocupa toda a primeira tela no celular | `.hero` com `.podium` de 3 produtos vem antes de tudo | H1, H2 |
+| 4 | Menu com 10 itens, cortado no celular | `layout()` junta Ofertas, Mais vendidos, cada categoria, Masculinos, Femininos, Famílias olfativas, Marcas | N1, N2 |
+| 5 | Filtros de marca, família e tamanho com escolha única e recolhidos no computador | `section()` em `listing()` usa `type="radio"`; `<details>` só abre se houver valor escolhido; `listProducts()` aceita um valor por filtro | F2, F5 |
+| 6 | Card sem ml e "até 12x" sem valor da parcela | `card()` não mostra tamanho; `installments_free` padrão = 1, então `installmentText()` cai em "ou em até 12x no cartão" | C1, C2 |
+| 7 | WhatsApp flutuante cobre nome de produto e favorito | `.wa-float` fixo no canto inferior direito; só some com a barra de compra ou o painel de filtros abertos | R5 |
+
+Achados extras na leitura do código (17/12, ainda não conferidos no site no ar):
+- Card mostra famílias olfativas acima da marca (fora da lista da regra C1).
+- Busca procura palavra por palavra com `LIKE` (`listProducts()`): não tolera erro de digitação
+  (B3). Já procura em nome, marca, categoria, gênero, família, notas e descrição (`searchText()`).
+- Busca sem resultado oferece só o WhatsApp; faltam categorias ou produtos populares (B5).
+- Ordem atual dos filtros: categoria, para quem, marca, família, tamanho, preço, desconto (F1 pede
+  gênero, marca, preço, família, tamanho, oferta).
+- No celular o botão "Filtros" não fica fixo ao rolar, e o botão do painel diz "Ver produtos" sem
+  a quantidade (F6).
+- Foto que falha ao carregar não tem substituta (I4): só há `/icone.svg` quando o produto não tem foto.
+
+## Como a loja é feita (o que limita as soluções)
+
+- Node.js puro, sem pacotes; HTML montado no servidor (`src/pages.js`), pouco JavaScript no
+  navegador (`public/loja.js`). Filtros são formulário GET: cada filtro vira parte da URL e a lista
+  é uma página nova. Isso já preserva filtros na URL; o navegador costuma devolver a rolagem ao
+  voltar, mas é preciso conferir (F7).
+- CSS da vitrine vai dentro do HTML e é liberado na CSP por hash calculado sozinho
+  (`src/assets.js`): pode mudar o CSS à vontade, sem mexer na CSP.
+- Meta de abrir em até 2 s no 4G: evite imagens grandes novas, fontes externas e scripts pesados.
+- Fotos do catálogo: imagens de divulgação das marcas, 800x800 webp, fundo claro, em
+  `public/catalogo/`. Fotos novas entram pelo painel.
+- Produção: https://www.liquidaprime.com.br, Railway, publica sozinha quando o `main` muda.
+
+## Decisões do projeto que valem para UX
+
+- Só perfumes: árabes, importados, nicho, body splash e hidratantes. Decants saíram em 17/12.
+- Preço riscado "de" copiado da King of Parfums: o Ruben decidiu manter (17/12). Não remover nem
+  questionar de novo.
+- Pix com 10% de desconto (`pix_discount`). Parcelas sem juros dependem do PagBank: hoje
+  `installments_free` = 1 (nenhuma sem juros) e `installments_max` = 12.
+- Filtros no estilo Sephora (PR #17): no celular, botão preto "FILTROS" abre painel de baixo com
+  seções que abrem e fecham e contagem por opção; no computador, coluna à esquerda.
+- "Mais vendidos" usa o campo `sold` (ordem copiada da King), sem mostrar números.
+- Em qualquer erro no carrinho ou checkout aparece "Finalizar pelo WhatsApp" (pedido do Ruben).
+- WhatsApp não é automático: só botão wa.me.
+- Unissex aparece em masculinos e femininos.
+- Textos da loja em português do Brasil, no tom que já existe.
+
+## Histórico das rodadas
+
+(nenhuma ainda)
