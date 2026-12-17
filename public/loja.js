@@ -20,6 +20,17 @@ async function api(path, body) {
   return data;
 }
 
+// Topo fixo no computador: o logo diminui ao rolar a página, para sobrar espaço para os produtos.
+const topBar = $('.top');
+if (topBar) {
+  const shrink = () => {
+    if (scrollY > 120) topBar.classList.add('encolhido');
+    else if (scrollY < 40) topBar.classList.remove('encolhido');
+  };
+  addEventListener('scroll', shrink, { passive: true });
+  shrink();
+}
+
 let toastTimer;
 function toast(message, link) {
   const t = $('.toast');
@@ -167,6 +178,11 @@ if (product) {
     else toast('Produto no carrinho.', ['/carrinho', 'Ver carrinho']);
   });
   $('[data-buybar]')?.addEventListener('click', () => form.requestSubmit($('[name=go]', form)));
+  // Barra de compra no celular: só aparece depois que os botões de compra saem da tela.
+  const buybar = $('.buybar'), buyBtns = form && $('.buy-btns', form);
+  if (buybar && buyBtns && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => buybar.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top < 0)).observe(buyBtns);
+  } else buybar?.classList.add('on');
   $('[data-share]').addEventListener('click', async () => {
     const data = { title: document.title, url: location.href };
     try {

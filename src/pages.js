@@ -62,9 +62,10 @@ ${FONTS.map((f) => html`<link rel="preload" href="${f}" as="font" type="font/wof
 </head><body>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 ${!PRODUCTION && simulated && html`<p class="testbar">Modo de teste: nada é cobrado</p>`}
+${!bare && s.announcement && html`<p class="notice">${s.announcement}</p>`}
 <header class="top">
   <div class="wrap top-row">
-    <a class="logo" href="/" aria-label="${s.store_name}, página inicial"><img src="${asset('/logo-topo.webp')}" alt="${s.store_name}" width="228" height="140"></a>
+    <a class="logo" href="/" aria-label="${s.store_name}, página inicial"><img src="${asset('/logo-topo.webp')}" alt="${s.store_name}" width="192" height="192"></a>
     ${!bare && searchForm(q)}
     ${bare ? html`<span class="safe">${icon('lock')} Compra segura</span>` : html`<nav class="actions" aria-label="Sua conta">
       <a href="/rastrear">${icon('truck')}<span>Meu pedido</span></a>
@@ -75,7 +76,6 @@ ${!PRODUCTION && simulated && html`<p class="testbar">Modo de teste: nada é cob
   ${!bare && html`<nav class="cats" aria-label="Categorias"><div class="wrap">
     ${[['/ofertas', 'Ofertas'], ['/mais-vendidos', 'Mais vendidos'], ...cats.map((c) => [`/c/${c.slug}`, c.name]), ['/masculinos', 'Masculinos'], ['/femininos', 'Femininos'], ['/familias', 'Famílias olfativas'], ['/marcas', 'Marcas']]
     .map(([href, name]) => html`<a href="${href}" ${current === href && raw('aria-current="page"')}>${name}</a>`)}
-    ${s.announcement && html`<p>${s.announcement}</p>`}
   </div></nav>`}
 </header>
 <main id="conteudo">${body}</main>
