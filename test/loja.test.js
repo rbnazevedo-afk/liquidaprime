@@ -765,3 +765,12 @@ test('vitrine: busca sem resultado sugere caminhos', async () => {
   assert.match(page, /href="\/marcas">Ver as marcas/);
   assert.match(page, /<h2>Mais vendidos<\/h2>[\s\S]*<article class="card/);
 });
+
+test('vitrine: textos curtos no tom das redes', async () => {
+  const shop = await startShop();
+  const home = (await shop.call('/')).data;
+  assert.match(home, /100% originais · Desde 2015 · Envio para todo o Brasil/);
+  assert.match(home, /<b>Desde 2015<\/b>, com CNPJ ativo/);
+  assert.match((await shop.call('/carrinho')).data, /Compre pelo WhatsApp/);
+  assert.match((await shop.call('/sobre')).data, /Desde 2015 vendendo só perfumes originais/);
+});

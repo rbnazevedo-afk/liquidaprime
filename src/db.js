@@ -110,8 +110,8 @@ export function tx(fn) {
 // ---------- Configurações ----------
 export const DEFAULTS = {
   store_name: 'LiquidaPrime',
-  announcement: 'Perfumes 100% originais, com envio para todo o Brasil',
-  about: 'A LiquidaPrime é uma perfumaria online de produtos originais: perfumes árabes, importados, de nicho e body splash. Estamos no mercado desde 2015, com CNPJ ativo e envio para todo o Brasil.',
+  announcement: '100% originais · Desde 2015 · Envio para todo o Brasil',
+  about: 'Desde 2015 vendendo só perfumes originais: árabes, importados, de nicho e body splash. CNPJ ativo e envio para todo o Brasil.',
   whatsapp: '5511959460333',
   email: '', legal_name: '', cnpj: '', address: '',
   instagram: 'https://www.instagram.com/liquidaprime.outlet/',
