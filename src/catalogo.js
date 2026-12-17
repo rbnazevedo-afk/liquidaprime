@@ -156,6 +156,13 @@ export const PERFUMES = [
     variants: [ml('250 ml', 7900, null, 8)],
     description: 'Bruma corporal frutada e floral da Lattafa, alegre e fácil de usar.\n\nBorrife no corpo e no cabelo depois do banho e reaplique quando quiser.',
   },
+  {
+    key: 'alien-locao-corporal', cat: 'body-splash-e-hidratantes', name: 'Alien Loção Hidratante Corporal', brand: 'Mugler', gender: 'Feminino',
+    family: ['Floral', 'Amadeirado'], sold: 16,
+    notes: notes(['Jasmim sambac'], ['Madeira de cashmere'], ['Âmbar branco']),
+    variants: [ml('200 ml', 39200, 41300, 4)],
+    description: 'Loção corporal perfumada com o cheiro do Alien: jasmim, madeiras e âmbar branco.\n\nHidrata a pele e prolonga o perfume. Use sozinha ou antes do Alien para fixar mais.',
+  },
 ];
 
 // Decants: o mesmo perfume original, transferido para frascos pequenos com borrifador.
