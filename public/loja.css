@@ -67,31 +67,12 @@ h2 { font-size: 2rem; }
 .safe { display: flex; gap: .5rem; align-items: center; justify-self: end; grid-column: 3; }
 
 /* Abertura: o pódio das ofertas */
-.hero { background: var(--gold); color: #000; overflow: hidden; }
-.hero-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 3rem; align-items: end; }
-.hero-text { align-self: center; padding-block: 3rem; }
-.hero h1 { font-size: clamp(3rem, 6.2vw, 5.25rem); font-weight: 900; line-height: .88; }
-.hero-text p { font-size: 1.1875rem; margin: 1.25rem 0 1.75rem; max-width: 26rem; }
-.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; padding-top: 2rem; }
-.podium .p1 { order: 2; } .podium .p2 { order: 1; } .podium .p3 { order: 3; }
-.podium a { display: block; text-decoration: none; }
-.pod-pic { display: block; padding: .75rem; background: #fff; }
-.pod-pic img { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.p1 .pod-pic { border-radius: 4px 4px 0 0; } .p2 .pod-pic { border-radius: 4px 0 0; } .p3 .pod-pic { border-radius: 0 4px 0 0; }
-.step { display: grid; grid-template-columns: auto 1fr; column-gap: .75rem; align-content: start; background: #000; color: #fff; padding: 1rem 1.125rem; }
-.p1 .step { min-height: 13.5rem; background: #000; } .p2 .step { min-height: 11rem; background: #1d1f24; } .p3 .step { min-height: 9rem; background: #1d1f24; }
-.place { font: 900 4.5rem/.8 var(--cond); color: var(--gold); grid-row: span 2; }
-.p1 .place { font-size: 6.5rem; }
-.pod-off { font: 800 1.625rem/1 var(--cond); color: #fff; align-self: end; }
-.step strong { font: 800 1.625rem/1.1 var(--cond); color: var(--gold); }
-.pod-name { grid-column: 1 / -1; order: 3; margin-top: .75rem; line-height: 1.25; }
-.podium a:hover .pod-name { text-decoration: underline; }
-@media (prefers-reduced-motion: no-preference) {
-  .podium li { animation: rise .7s cubic-bezier(.2, .8, .2, 1) backwards; }
-  .podium .p3 { animation-delay: .05s; } .podium .p2 { animation-delay: .2s; } .podium .p1 { animation-delay: .35s; }
-  @keyframes rise { from { transform: translateY(22%); } }
-}
-
+.hero { background: var(--gold); color: #000; }
+.hero-in { padding-block: 1.5rem 1.25rem; }
+.hero h1 { font-size: clamp(2.25rem, 4.5vw, 3.5rem); font-weight: 900; line-height: .95; }
+.chips.quick { margin-top: 1rem; }
+.chips.quick a { background: #fff; border-color: #fff; min-height: 2.75rem; display: inline-flex; align-items: center; }
+.chips.quick a:hover { border-color: #000; }
 .facts { border-bottom: 1px solid var(--line); }
 .facts ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; padding-block: 1.25rem; }
 .facts li { display: flex; gap: .75rem; align-items: center; line-height: 1.3; }
@@ -115,6 +96,7 @@ h2 { font-size: 2rem; }
 .card:hover h3 a { text-decoration: underline; }
 .card .pic { margin-bottom: .625rem; }
 .brand { font-size: .9375rem; color: var(--soft); }
+.card .ml { font-size: .875rem; color: var(--soft); margin-top: .125rem; }
 .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; margin-top: .25rem; }
 .price strong { font: 800 1.875rem/1.1 var(--cond); }
 .price s { color: var(--soft); }
@@ -293,6 +275,9 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
 .wa-float { position: fixed; right: 1.25rem; bottom: 1.25rem; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: #128c4b; color: #fff; display: grid; place-items: center; z-index: 15; }
 .wa-float .i { width: 2rem; height: 2rem; }
 .wa-float { box-shadow: 0 2px 10px rgb(0 0 0 / .25); }
+/* O botão flutuante só aparece onde sobra margem ao lado do conteúdo. Em telas menores ele cobria
+   preço, nome e favorito dos cards; ali o WhatsApp fica no produto, no rodapé e nos erros de compra. */
+@media (max-width: 1399px) { .wa-float { display: none; } }
 .toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 200%); background: #000; color: #fff; padding: .875rem 1.25rem; border-radius: 4px; z-index: 60; max-width: calc(100vw - 2rem); border: 1px solid #6d7480; visibility: hidden; transition: transform .2s, visibility .2s; }
 .toast.on { transform: translate(-50%, 0); visibility: visible; }
 .toast a { color: var(--gold); font-weight: 700; margin-left: .5rem; }
@@ -309,18 +294,11 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .actions span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cart-n { top: .125rem; right: .125rem; }
   .safe { grid-column: 2; }
-  .cats a { font-size: 1rem; }
-  .cats .wrap { flex-wrap: nowrap; gap: 1.375rem; overflow-x: auto; scrollbar-width: none; }
-  .hero-in { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .hero-text { padding-block: 1.75rem .5rem; }
-  .hero-text p { margin: .75rem 0 1.125rem; }
-  .podium { margin-inline: -1rem; padding-top: 1rem; }
-  .pod-pic { padding: .375rem; }
-  .step { grid-template-columns: 1fr; padding: .75rem .625rem; align-content: start; }
-  .place { grid-row: auto; font-size: 3rem; } .p1 .place { font-size: 4rem; }
-  .pod-off { margin-top: .375rem; font-size: 1.375rem; } .step strong { font-size: 1.5rem; }
-  .pod-name { margin-top: .25rem; font-size: .9375rem; }
-  .p1 .step { min-height: 14rem; } .p2 .step { min-height: 12rem; } .p3 .step { min-height: 10.5rem; }
+  .cats a { font-size: .875rem; padding-block: .8125rem; }
+  .cats .wrap { flex-wrap: nowrap; justify-content: space-between; gap: .75rem; overflow-x: auto; scrollbar-width: none; }
+  .hero-in { padding-block: 1rem; }
+  .chips.quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; margin-top: .75rem; }
+  .chips.quick a { white-space: nowrap; }
   .facts ul { grid-template-columns: 1fr 1fr; gap: 1rem; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem .875rem; }
   .pdp, .co, .cart-grid, .order-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
@@ -332,7 +310,6 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .buybar strong { display: block; font: 800 1.75rem/1 var(--cond); }
   .buybar small { color: var(--soft); font-size: .875rem; }
   body:has(.buybar) { padding-bottom: 4.5rem; }
-  body:has(.buybar.on) .wa-float { display: none; }
   body:has(.buybar.on) .toast { bottom: 5.5rem; }
 }
 @media (max-width: 900px) {
@@ -357,11 +334,12 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .fsheet-f { display: block; position: sticky; bottom: 0; margin: auto -1.5rem 0; background: #fff; border-top: 1px solid var(--line); padding: .75rem 1.5rem calc(.75rem + env(safe-area-inset-bottom)); }
   .fsheet-f .btn { width: 100%; min-height: 3.25rem; letter-spacing: .08em; text-transform: uppercase; }
   body:has(.fbox[open]) { overflow: hidden; }
-  body:has(.fbox[open]) .wa-float { display: none; }
   .fchips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; margin-bottom: 1.25rem; }
   .fchips li { flex: none; }
-  .wa-float { right: .875rem; bottom: calc(.875rem + env(safe-area-inset-bottom)); width: 3rem; height: 3rem; }
-  .wa-float .i { width: 1.75rem; height: 1.75rem; }
+}
+/* Tela estreita: o menu rola para o lado e o fim some aos poucos, para mostrar que há mais. */
+@media (max-width: 380px) {
+  .cats .wrap { width: 100%; padding-inline: 1rem 2.5rem; mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
 }
 @media (max-width: 560px) {
   .facts li { font-size: 1rem; align-items: start; }
@@ -382,6 +360,7 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chips a { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-weight: 600; }
 .chips a:hover { border-color: #000; }
+.empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 .list-intro { max-width: 44rem; margin-bottom: 1.25rem; color: var(--soft); }
 .index { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
 .index a { display: grid; gap: .25rem; height: 100%; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; }

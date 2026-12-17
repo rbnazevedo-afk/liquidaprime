@@ -160,12 +160,14 @@ export function uniqueSlug(table, name, ignoreId = 0) {
 const PRODUCT_COLS = `p.*, c.name AS category, c.slug AS category_slug,
   (SELECT COALESCE(SUM(stock), 0) FROM variants v WHERE v.product_id = p.id) AS stock,
   (SELECT MAX(COALESCE(v.price, p.price)) FROM variants v WHERE v.product_id = p.id) AS price_max,
+  (SELECT GROUP_CONCAT(v.label, '|' ORDER BY v.position, v.id) FROM variants v WHERE v.product_id = p.id) AS sizes,
   (SELECT AVG(rating) FROM reviews r WHERE r.product_id = p.id AND r.approved = 1) AS rating,
   (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id AND r.approved = 1) AS rating_count`;
 export const hydrate = (p) => p && {
   ...p,
   images: JSON.parse(p.images),
   families: p.family ? p.family.split(',').map((f) => f.trim()).filter(Boolean) : [],
+  sizes: p.sizes ? p.sizes.split('|') : [],
   notes: p.notes ? JSON.parse(p.notes) : null,
   off: p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0,
 };

@@ -158,7 +158,7 @@ test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tam
   const q = (await demo.call('/api/carrinho', 'POST', { items: [{ v: big.id, q: 1 }, { v: full.variants[0].id, q: 2 }] })).data;
   assert.equal(q.subtotal, 72900 + 2 * 39900, 'cada tamanho cobra o próprio preço');
   const page = (await demo.call(`/p/${gg.slug}`)).data;
-  assert.match(page, /Entenda o perfume/);
+  assert.match(page, /Como é o cheiro/);
   assert.match(page, /Tuberosa/);
   const fem = (await demo.call('/femininos')).data;
   assert.ok(fem.includes('Good Girl') && fem.includes('Hacivat') && !fem.includes('Cool Water'), 'femininos inclui unissex e não masculinos');
@@ -724,4 +724,44 @@ test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, um
   } finally {
     brevo.close();
   }
+});
+
+test('vitrine: menu com 6 itens no máximo', async () => {
+  const shop = await startShop();
+  const home = (await shop.call('/')).data;
+  const menu = [...home.match(/<nav class="cats"[\s\S]*?<\/nav>/)[0].matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
+  assert.ok(menu.length <= 6, `menu com ${menu.length} itens`);
+  assert.deepEqual(menu.map((m) => m[1]), ['Masculinos', 'Femininos', 'Árabes', 'Nicho', 'Marcas', 'Ofertas']);
+  assert.match((await shop.call('/c/nicho')).data, /<a href="\/c\/nicho" aria-current="page">Nicho<\/a>/);
+});
+
+test('vitrine: card mostra o ml e só a linha do Pix', async () => {
+  const shop = await startShop();
+  const list = (await shop.call('/masculinos')).data;
+  const cards = list.match(/<article class="card[\s\S]*?<\/article>/g);
+  assert.ok(cards.length > 0);
+  for (const c of cards) {
+    assert.match(c, /<p class="ml">[^<]*ml<\/p>/);
+    assert.ok(!/até \d+x/.test(c), 'card sem "até 12x" sem valor');
+  }
+  assert.match(list, /<p class="ml">50, 100 e 200 ml<\/p>/);
+  assert.match(cards.join(''), /no Pix<\/b>/);
+});
+
+test('vitrine: home com no máximo 4 prateleiras e sem perfume repetido', async () => {
+  const shop = await startShop();
+  const home = (await shop.call('/')).data;
+  const grids = home.match(/<div class="grid">[\s\S]*?<\/div>\s*<\/section>/g) ?? [];
+  assert.ok(grids.length >= 1 && grids.length <= 4, `${grids.length} prateleiras`);
+  const links = [...home.matchAll(/<h3><a href="(\/p\/[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(links).size, links.length, 'nenhum perfume repetido na home');
+  assert.ok(!home.includes('class="podium"'));
+});
+
+test('vitrine: busca sem resultado sugere caminhos', async () => {
+  const shop = await startShop();
+  const page = (await shop.call('/busca?q=xyzzz%3Cb%3E')).data;
+  assert.match(page, /Não achamos &quot;xyzzz&lt;b&gt;&quot;/, 'busca aparece escapada');
+  assert.match(page, /href="\/marcas">Ver as marcas/);
+  assert.match(page, /<h2>Mais vendidos<\/h2>[\s\S]*<article class="card/);
 });

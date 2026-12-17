@@ -9,7 +9,7 @@ Para cada item: **P** (passa), **N** (não passa) ou **—** (não se aplica). T
 - [ ] Sem rolagem lateral da página em nenhuma das 5 larguras (R1)
 - [ ] Nenhum texto cortado no meio sem sinal de continuação (R1, N2)
 - [ ] Campo de busca visível no topo, sem tocar em ícone (B1)
-- [ ] Menu com no máximo 6 itens; no celular, sinal claro se houver mais (N1, N2)
+- [ ] Menu com no máximo 6 itens (Masculinos, Femininos, Árabes, Nicho, Marcas, Ofertas); no celular, sinal claro se houver mais (N1, N2)
 - [ ] Botões e links de ação com toque de ao menos 44x44 px (R2)
 - [ ] Contraste de texto 4.5:1 (3:1 para texto grande) (R3)
 - [ ] Tab mostra foco em todo item, e o item focado não fica escondido (R4)
@@ -46,7 +46,7 @@ Para cada item: **P** (passa), **N** (não passa) ou **—** (não se aplica). T
 
 ## Card (em todas as grades)
 
-- [ ] Só imagem, marca, nome, ml, preço, uma linha de Pix ou parcela, desconto se houver (C1)
+- [ ] Só imagem, família olfativa, marca, nome, ml, preço, uma linha de Pix ou parcela, desconto se houver (C1)
 - [ ] Parcela sempre com valor ("Nx de R$ Y") ou nenhuma (C2)
 - [ ] Na mesma linha, imagens, nomes e preços alinhados; nome com até 2 linhas no celular (C3)
 - [ ] Foto quadrada, inteira, sem esticar nem cortar, fundo igual nos cards (I1)
