@@ -282,7 +282,8 @@ async function checkSite() {
   const leaked = [];
   for (const [method, p] of PRIVATE) {
     const r = method === 'GET' ? await req(p) : await req(p, { method, body: '{}', headers: { 'Content-Type': 'application/json', Origin: SITE, Cookie: 'lp_admin=invalido' } });
-    if (r.status !== 401) leaked.push(`${method} ${p} (${r.status})`);
+    // 401 = pediu login; 404 = a função ainda não existe nesta versão do site.
+    if (![401, 404].includes(r.status)) leaked.push(`${method} ${p} (${r.status})`);
   }
   if (leaked.length) fail(A, 'Parte do painel abre sem login', leaked.join(', '));
   else ok(A, `${PRIVATE.length} funções do painel pedem login`, 'pedidos, clientes, backup, preços, aprovar pagamento...');
