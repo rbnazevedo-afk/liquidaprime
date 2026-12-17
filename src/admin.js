@@ -51,7 +51,17 @@ const int = (v, min, max, label) => {
 };
 const priceOf = (v, label = 'Preço') => int(v, 1, 100_000_000, label);
 const oldPriceOf = (v) => (v ? priceOf(v, 'Preço anterior') : null);
-const IMAGE = /^\/(fotos\/[a-f0-9]{32}\.(webp|jpg|png)|exemplo\/[a-z]+-[0-9a-f]{6}\.svg)$/;
+const IMAGE = /^\/(fotos\/[a-f0-9]{32}\.(webp|jpg|png)|catalogo\/[a-z0-9-]+\.webp|exemplo\/[a-z]+-[0-9a-f]{6}\.svg)$/;
+const GENDERS = ['', 'Masculino', 'Feminino', 'Unissex'];
+const list = (v, items, len) => (Array.isArray(v) ? v : String(v ?? '').split(',')).map((x) => str(x, len)).filter(Boolean).slice(0, items);
+
+// Com preço em todos os tamanhos, o preço do produto (vitrine, "a partir de") acompanha o tamanho mais barato.
+function syncPrice(id) {
+  const vs = all('SELECT price, old_price FROM variants WHERE product_id = ?', id);
+  if (!vs.length || vs.some((v) => v.price == null)) return;
+  const cheapest = vs.reduce((a, v) => (v.price < a.price ? v : a));
+  run('UPDATE products SET price = ?, old_price = ? WHERE id = ?', cheapest.price, cheapest.old_price, id);
+}
 
 function saveProduct(id, b) {
   const name = str(b.name, 120);
@@ -62,30 +72,37 @@ function saveProduct(id, b) {
     name, brand: str(b.brand, 60), description: str(b.description, 5000), price: priceOf(b.price), old: oldPriceOf(b.old_price),
     images: JSON.stringify((Array.isArray(b.images) ? b.images : []).filter((i) => IMAGE.test(i)).slice(0, 8)),
     active: b.active ? 1 : 0, featured: b.featured ? 1 : 0,
+    gender: GENDERS.includes(b.gender) ? b.gender : '', family: list(b.family, 4, 30).join(', '),
   };
+  const notes = Object.fromEntries(['topo', 'coracao', 'fundo'].map((k) => [k, list(b.notes?.[k], 15, 40)]));
+  p.notes = Object.values(notes).some((n) => n.length) ? JSON.stringify(notes) : '';
   if (p.old && p.old <= p.price) throw new UserError('O preço anterior precisa ser maior que o preço atual. Deixe vazio se não houver desconto.');
   const vs = (Array.isArray(b.variants) ? b.variants : []).slice(0, 60)
-    .map((v) => ({ id: Number(v.id) || 0, label: str(v.label, 40), stock: int(v.stock, 0, 100_000, 'Estoque'), was: Number(v.was) || 0 })).filter((v) => v.label);
+    .map((v) => ({ id: Number(v.id) || 0, label: str(v.label, 40), stock: int(v.stock, 0, 100_000, 'Estoque'), was: Number(v.was) || 0,
+      price: v.price ? priceOf(v.price, 'Preço do tamanho') : null, old: v.old_price ? priceOf(v.old_price, 'Preço anterior do tamanho') : null })).filter((v) => v.label);
+  const badOld = vs.find((v) => v.old && (!v.price || v.old <= v.price));
+  if (badOld) throw new UserError(`No tamanho "${badOld.label}", o preço anterior precisa ser maior que o preço do tamanho.`);
   if (!vs.length) throw new UserError('Inclua pelo menos um tamanho ou opção, com o estoque.');
   if (new Set(vs.map((v) => normalize(v.label))).size !== vs.length) throw new UserError('Há dois tamanhos com o mesmo nome.');
   const search = searchText(p, cat.name);
   return tx(() => {
     if (id) {
       // Os avisos de exemplo saem quando o lojista edita o produto.
-      const r = run('UPDATE products SET name=?, brand=?, category_id=?, description=?, price=?, old_price=?, images=?, active=?, featured=?, example=0, search=? WHERE id=?',
-        p.name, p.brand, cat.id, p.description, p.price, p.old, p.images, p.active, p.featured, search, id);
+      const r = run('UPDATE products SET name=?, brand=?, category_id=?, description=?, price=?, old_price=?, images=?, active=?, featured=?, example=0, search=?, gender=?, family=?, notes=? WHERE id=?',
+        p.name, p.brand, cat.id, p.description, p.price, p.old, p.images, p.active, p.featured, search, p.gender, p.family, p.notes, id);
       if (!r.changes) throw new UserError('Produto não encontrado.', 404);
     } else {
-      id = Number(run('INSERT INTO products (slug, name, brand, category_id, description, price, old_price, images, active, featured, search, created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-        uniqueSlug('products', name), p.name, p.brand, cat.id, p.description, p.price, p.old, p.images, p.active, p.featured, search, Date.now()).lastInsertRowid);
+      id = Number(run('INSERT INTO products (slug, name, brand, category_id, description, price, old_price, images, active, featured, search, gender, family, notes, created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        uniqueSlug('products', name), p.name, p.brand, cat.id, p.description, p.price, p.old, p.images, p.active, p.featured, search, p.gender, p.family, p.notes, Date.now()).lastInsertRowid);
     }
     const keep = new Set(vs.map((v) => v.id));
     for (const v of variantsOf(id)) if (!keep.has(v.id)) run('DELETE FROM variants WHERE id = ?', v.id);
     vs.forEach((v, i) => {
       // Soma só a diferença digitada, para não apagar uma venda feita durante a edição.
-      const r = v.id ? run('UPDATE variants SET label = ?, stock = MAX(0, stock + ?), position = ? WHERE id = ? AND product_id = ?', v.label, v.stock - v.was, i, v.id, id) : { changes: 0 };
-      if (!r.changes) run('INSERT INTO variants (product_id, label, stock, position) VALUES (?, ?, ?, ?)', id, v.label, v.stock, i);
+      const r = v.id ? run('UPDATE variants SET label = ?, stock = MAX(0, stock + ?), position = ?, price = ?, old_price = ? WHERE id = ? AND product_id = ?', v.label, v.stock - v.was, i, v.price, v.old, v.id, id) : { changes: 0 };
+      if (!r.changes) run('INSERT INTO variants (product_id, label, stock, position, price, old_price) VALUES (?, ?, ?, ?, ?, ?)', id, v.label, v.stock, i, v.price, v.old);
     });
+    syncPrice(id);
     return id;
   });
 }
@@ -106,6 +123,16 @@ function bulkPrice(b) {
       if (pct < 0 && b.keep_old) old = Math.max(p.price, p.old_price ?? 0);
       if (old && old <= price) old = null;
       run('UPDATE products SET price = ?, old_price = ? WHERE id = ?', price, old, id);
+      // Preço por tamanho muda na mesma proporção.
+      for (const v of all('SELECT id, price, old_price FROM variants WHERE product_id = ? AND price IS NOT NULL', id)) {
+        let vp = Math.max(1, Math.round(v.price * (1 + pct / 100)));
+        if (b.round90) vp = Math.max(90, Math.round((vp - 90) / 100) * 100 + 90);
+        let vo = v.old_price;
+        if (pct < 0 && b.keep_old) vo = Math.max(v.price, v.old_price ?? 0);
+        if (vo && vo <= vp) vo = null;
+        run('UPDATE variants SET price = ?, old_price = ? WHERE id = ?', vp, vo, v.id);
+      }
+      syncPrice(id);
       n++;
     }
     return n;
@@ -230,7 +257,8 @@ export const adminRoutes = [
 
   ['GET', /^\/api\/admin\/produtos$/, () => ({
     categories: all('SELECT * FROM categories ORDER BY position, id'),
-    products: all(`SELECT p.*, c.name AS category, (SELECT COALESCE(SUM(stock),0) FROM variants v WHERE v.product_id = p.id) AS stock
+    products: all(`SELECT p.*, c.name AS category, (SELECT COALESCE(SUM(stock),0) FROM variants v WHERE v.product_id = p.id) AS stock,
+      (SELECT COUNT(*) FROM variants v WHERE v.product_id = p.id AND v.price IS NOT NULL) AS sized
       FROM products p JOIN categories c ON c.id = p.category_id ORDER BY p.created DESC, p.id DESC`).map((p) => ({ ...hydrate(p), search: undefined })),
   })],
   ['GET', /^\/api\/admin\/produtos\/(\d+)$/, ({ params }) => {
@@ -243,6 +271,9 @@ export const adminRoutes = [
   ['PATCH', /^\/api\/admin\/produtos\/(\d+)$/, ({ params, body }) => {
     const p = get('SELECT * FROM products WHERE id = ?', Number(params[0]));
     if (!p) throw new UserError('Produto não encontrado.', 404);
+    if (('price' in body || 'old_price' in body) && get('SELECT 1 FROM variants WHERE product_id = ? AND price IS NOT NULL', p.id)) {
+      throw new UserError('Este produto tem preço por tamanho. Abra o produto para mudar os preços.');
+    }
     const price = 'price' in body ? priceOf(body.price) : p.price;
     const old = 'old_price' in body ? oldPriceOf(body.old_price) : p.old_price;
     if (old && old <= price) throw new UserError('O preço anterior precisa ser maior que o preço atual.');

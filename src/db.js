@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { normalize, slugify } from './util.js';
+import { CATEGORIES, PERFUMES, DECANTS, DECANT_TEXT } from './catalogo.js';
 
 export const DATA_DIR = resolve(process.env.DATA_DIR || join(import.meta.dirname, '..', 'data'));
 export const UPLOAD_DIR = join(DATA_DIR, 'fotos');
@@ -66,6 +67,16 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 `);
 
+// Colunas novas da perfumaria, acrescentadas sem perder os dados de quem já usa a loja.
+function addColumn(table, column, type) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+addColumn('products', 'gender', "TEXT NOT NULL DEFAULT ''"); // Masculino, Feminino ou Unissex
+addColumn('products', 'family', "TEXT NOT NULL DEFAULT ''"); // famílias olfativas separadas por vírgula
+addColumn('products', 'notes', "TEXT NOT NULL DEFAULT ''"); // pirâmide olfativa em JSON: { topo, coracao, fundo }
+addColumn('variants', 'price', 'INTEGER'); // preço do tamanho; vazio = preço do produto
+addColumn('variants', 'old_price', 'INTEGER');
+
 const cache = new Map();
 export function prep(sql) {
   let s = cache.get(sql);
@@ -91,8 +102,8 @@ export function tx(fn) {
 // ---------- Configurações ----------
 export const DEFAULTS = {
   store_name: 'LiquidaPrime',
-  announcement: 'Outlet de produtos 100% originais, com envio para todo o Brasil',
-  about: 'A LiquidaPrime é um outlet de produtos originais, especializado em moda esportiva e perfumes importados. Estamos no mercado desde 2015, com CNPJ ativo e envio para todo o Brasil.',
+  announcement: 'Perfumes 100% originais, com envio para todo o Brasil',
+  about: 'A LiquidaPrime é uma perfumaria online de produtos originais: perfumes árabes, importados, de nicho e decants. Estamos no mercado desde 2015, com CNPJ ativo e envio para todo o Brasil.',
   whatsapp: '5511959460333',
   email: '', legal_name: '', cnpj: '', address: '',
   instagram: 'https://www.instagram.com/liquidaprime.outlet/',
@@ -100,7 +111,7 @@ export const DEFAULTS = {
   tiktok: 'https://www.tiktok.com/@liquidaprimeoficial',
   youtube: 'https://youtube.com/c/LIQUIDAPRIME',
   x: 'https://x.com/LIQUIDAPRIME_',
-  pix_discount: 0, installments_max: 12, installments_free: 1,
+  pix_discount: 10, installments_max: 12, installments_free: 1,
   free_shipping: 0, shipping_reviewed: false,
   shipping: {
     sp: { price: 1990, days: 4 }, sudeste: { price: 2490, days: 6 }, sul: { price: 2690, days: 7 },
@@ -125,7 +136,9 @@ export function saveSettings(patch) {
 }
 
 // ---------- Produtos ----------
-export const searchText = (p, categoryName) => normalize([p.name, p.brand, categoryName, p.description].join(' '));
+const notesText = (n) => (typeof n === 'string' ? (n ? Object.values(JSON.parse(n)).flat().join(' ') : '') : n ? Object.values(n).flat().join(' ') : '');
+// Texto usado pela busca: nome, marca, categoria, família e notas ("baunilha" acha os perfumes com baunilha).
+export const searchText = (p, categoryName) => normalize([p.name, p.brand, categoryName, p.gender, p.family, notesText(p.notes), p.description].join(' '));
 
 export function uniqueSlug(table, name, ignoreId = 0) {
   const base = slugify(name);
@@ -136,11 +149,14 @@ export function uniqueSlug(table, name, ignoreId = 0) {
 
 const PRODUCT_COLS = `p.*, c.name AS category, c.slug AS category_slug,
   (SELECT COALESCE(SUM(stock), 0) FROM variants v WHERE v.product_id = p.id) AS stock,
+  (SELECT MAX(COALESCE(v.price, p.price)) FROM variants v WHERE v.product_id = p.id) AS price_max,
   (SELECT AVG(rating) FROM reviews r WHERE r.product_id = p.id AND r.approved = 1) AS rating,
   (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id AND r.approved = 1) AS rating_count`;
 export const hydrate = (p) => p && {
   ...p,
   images: JSON.parse(p.images),
+  families: p.family ? p.family.split(',').map((f) => f.trim()).filter(Boolean) : [],
+  notes: p.notes ? JSON.parse(p.notes) : null,
   off: p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0,
 };
 
@@ -150,11 +166,16 @@ const SORTS = {
   maior: 'stock = 0, p.price DESC, p.id',
   desconto: 'stock = 0, CASE WHEN p.old_price > p.price THEN 1.0 * p.price / p.old_price ELSE 1 END, p.id',
   novos: 'stock = 0, p.created DESC, p.id DESC',
+  vendidos: 'stock = 0, p.sold DESC, p.featured DESC, p.id',
 };
-export function listProducts({ category, q, offer, size, min, max, sort = 'relevancia', ids, exclude, limit = 24, offset = 0 } = {}) {
+export function listProducts({ category, q, offer, size, min, max, brand, family, gender, sort = 'relevancia', ids, exclude, limit = 24, offset = 0 } = {}) {
   const where = ['p.active = 1'];
   const params = [];
   if (category) { where.push('c.slug = ?'); params.push(category); }
+  if (brand) { where.push('p.brand = ?'); params.push(brand); }
+  if (family) { where.push("(',' || REPLACE(p.family, ', ', ',') || ',') LIKE ?"); params.push(`%,${family},%`); }
+  // Unissex aparece tanto em masculinos quanto em femininos.
+  if (gender) { where.push("p.gender IN (?, 'Unissex')"); params.push(gender); }
   for (const word of normalize(q).split(/\s+/).filter(Boolean).slice(0, 6)) {
     where.push("p.search LIKE ? ESCAPE '!'");
     params.push(`%${word.replace(/[!%_]/g, '!$&')}%`);
@@ -182,42 +203,56 @@ export const productBy = (field, value) => {
   if (field !== 'slug' && field !== 'id') throw new Error('campo inválido');
   return hydrate(get(`SELECT ${PRODUCT_COLS} FROM products p JOIN categories c ON c.id = p.category_id WHERE p.${field} = ?`, value));
 };
-export const variantsOf = (id) => all('SELECT id, label, stock FROM variants WHERE product_id = ? ORDER BY position, id', id);
+export const variantsOf = (id) => all('SELECT id, label, stock, price, old_price FROM variants WHERE product_id = ? ORDER BY position, id', id);
+// Marcas e famílias com produto à venda, para os menus e filtros.
+export const brands = () => all(`SELECT brand AS name, COUNT(*) AS n FROM products WHERE active = 1 AND brand <> '' GROUP BY brand ORDER BY brand COLLATE NOCASE`);
+export function families() {
+  const count = new Map();
+  for (const r of all("SELECT family FROM products WHERE active = 1 AND family <> ''")) {
+    for (const f of r.family.split(',').map((x) => x.trim()).filter(Boolean)) count.set(f, (count.get(f) ?? 0) + 1);
+  }
+  return [...count].map(([name, n]) => ({ name, n })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
 export const categories = () => all(`SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.active = 1) AS n
   FROM categories c ORDER BY c.position, c.id`);
 
 // ---------- Carga inicial ----------
-// Produtos de exemplo para a loja não nascer vazia. Não são criados em produção e somem com um clique no painel.
-if (!get('SELECT 1 FROM categories LIMIT 1')) {
-  const M = ['P', 'M', 'G', 'GG'];
-  const T = ['38', '39', '40', '41', '42', '43'];
-  const seed = [
-    ['roupas', 'Camiseta dry fit para treino', 5990, 9990, ['camiseta-16181d', 'camiseta-1f4e9c'], M, 1],
-    ['roupas', 'Legging de compressão cintura alta', 8990, 14990, ['legging-5a2a6b', 'legging-16181d'], M, 1],
-    ['roupas', 'Short de corrida com bolso', 6490, 8990, ['short-c8102e'], M, 0],
-    ['roupas', 'Moletom canguru com capuz', 15990, 24990, ['moletom-5c6470', 'moletom-16181d'], M, 1],
-    ['roupas', 'Camiseta de algodão básica', 4990, null, ['camiseta-e9e4d8'], M, 0],
-    ['tenis', 'Tênis de corrida com amortecimento', 24990, 44990, ['tenis-c8102e', 'tenis-1f4e9c'], T, 1],
-    ['tenis', 'Tênis casual branco', 19990, 29990, ['tenis-f4f4f2'], T, 1],
-    ['tenis', 'Tênis de academia preto', 21990, 32990, ['tenis-2a2d33'], T, 0],
-    ['tenis', 'Chinelo slide conforto', 7990, 11990, ['chinelo-16181d', 'chinelo-1f4e9c'], T, 0],
-    ['perfumes', 'Perfume árabe amadeirado', 18990, 32990, ['perfume-a8681c'], ['100 ml'], 1],
-    ['perfumes', 'Perfume importado floral', 22990, 34990, ['perfume-c96a83'], ['50 ml', '100 ml'], 1],
-    ['perfumes', 'Perfume unissex cítrico', 16990, null, ['perfume-5f9a7c'], ['100 ml'], 0],
-  ];
+// A loja virou perfumaria: na primeira vez, sai o que era de roupas e tênis e entra o catálogo de perfumes.
+// Roda uma vez só (marca "catalogo_perfumaria" nas configurações) e não apaga produtos cadastrados pelo lojista.
+if (!get("SELECT 1 FROM settings WHERE key = 'catalogo_perfumaria'")) {
   tx(() => {
-    [['roupas', 'Roupas'], ['tenis', 'Tênis'], ['perfumes', 'Perfumes']].forEach(([slug, name], i) =>
-      run('INSERT INTO categories (slug, name, position) VALUES (?, ?, ?)', slug, name, i));
-    if (process.env.NODE_ENV !== 'production') seed.forEach(([cat, name, price, old, imgs, labels, featured], n) => {
-      const c = get('SELECT id, name FROM categories WHERE slug = ?', cat);
-      const description = 'Produto de exemplo, criado só para mostrar como a loja funciona. Troque nome, fotos, preço e descrição no painel.';
-      const { lastInsertRowid: id } = run(
-        `INSERT INTO products (slug, name, category_id, description, price, old_price, images, featured, example, search, created)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-        uniqueSlug('products', name), name, c.id, description, price, old,
-        JSON.stringify(imgs.map((i) => `/exemplo/${i}.svg`)), featured,
-        searchText({ name }, c.name), Date.now() - n * 60_000);
-      labels.forEach((label, i) => run('INSERT INTO variants (product_id, label, stock, position) VALUES (?, ?, ?, ?)', id, label, (n + i * 3) % 7 + (labels.length === 1 ? 4 : 0), i));
+    run('DELETE FROM products WHERE example = 1');
+    for (const slug of ['roupas', 'tenis']) {
+      const c = get('SELECT id FROM categories WHERE slug = ?', slug);
+      if (!c) continue;
+      run('UPDATE products SET active = 0 WHERE category_id = ?', c.id);
+      if (!get('SELECT 1 FROM products WHERE category_id = ?', c.id)) run('DELETE FROM categories WHERE id = ?', c.id);
+    }
+    const old = get("SELECT id FROM categories WHERE slug = 'perfumes'");
+    if (old && !get('SELECT 1 FROM products WHERE category_id = ?', old.id)) run('DELETE FROM categories WHERE id = ?', old.id);
+    CATEGORIES.forEach(([slug, name], i) => {
+      if (!get('SELECT 1 FROM categories WHERE slug = ?', slug)) run('INSERT INTO categories (slug, name, position) VALUES (?, ?, ?)', slug, name, i);
     });
+    const byKey = Object.fromEntries(PERFUMES.map((p) => [p.key, p]));
+    const items = [...PERFUMES, ...DECANTS.map((d) => {
+      const base = byKey[d.decantOf];
+      return { ...base, ...d, cat: 'decants', name: `Decant ${base.name.replace(/ (Eau de (Parfum|Toilette)|Extrait de Parfum)$/, '')}`,
+        description: `${DECANT_TEXT}\n\n${base.description}` };
+    })];
+    items.forEach((p, n) => {
+      const c = get('SELECT id, name FROM categories WHERE slug = ?', p.cat);
+      const cheapest = p.variants.reduce((a, v) => (v.price < a.price ? v : a));
+      const family = p.family.join(', ');
+      const { lastInsertRowid: id } = run(
+        `INSERT INTO products (slug, name, brand, gender, family, notes, category_id, description, price, old_price, images, featured, sold, search, created)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        uniqueSlug('products', `${p.name} ${p.brand}`), p.name, p.brand, p.gender, family, p.notes ? JSON.stringify(p.notes) : '',
+        c.id, p.description, cheapest.price, cheapest.old, JSON.stringify([`/catalogo/${p.key}.webp`]), p.sold >= 85 ? 1 : 0, p.sold,
+        searchText({ ...p, family }, c.name), Date.now() - n * 60_000);
+      p.variants.forEach((v, i) => run('INSERT INTO variants (product_id, label, stock, price, old_price, position) VALUES (?, ?, ?, ?, ?, ?)',
+        id, v.label, v.stock, v.price, v.old, i));
+    });
+    run("INSERT INTO settings (key, value) VALUES ('catalogo_perfumaria', 'true')");
   });
+  settingsCache = null;
 }
