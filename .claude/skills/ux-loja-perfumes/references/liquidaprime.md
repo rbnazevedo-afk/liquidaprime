@@ -68,4 +68,15 @@ Achados extras na leitura do código (17/12, ainda não conferidos no site no ar
 
 ## Histórico das rodadas
 
-(nenhuma ainda)
+**Rodada 1 (17/12/2026), PR #20, aprovada pelo Ruben (as 5 propostas):**
+1. Menu com 6 itens (problema 4). Abaixo de ~390 px rola para o lado com o fim esmaecido.
+2. Card com ml e só a linha do Pix (problema 6).
+3. Home sem pódio, atalhos de categoria na primeira tela, até 4 prateleiras sem repetir (problemas 2 e 3).
+   Saiu "Vistos por você" (o navegador ainda guarda os vistos; o texto de privacidade cita isso).
+4. Textos: título da home, selo do Pix, "Ver todos/Ver todas", produto ("Como é o cheiro",
+   "Dúvidas? Fale no WhatsApp", avaliações) e busca sem resultado com marcas, WhatsApp e mais vendidos.
+   Nomes das categorias no banco não mudaram (títulos das páginas = SEO); só os atalhos da home usam nomes curtos.
+5. WhatsApp flutuante só aparece com 1400 px ou mais (problema 7); abaixo disso cobria os cards.
+
+Ficaram para a rodada 2: filtros (problema 5: múltipla escolha, ordem, abertos no computador,
+"Ver X produtos"), busca tolerante a erro de digitação (B3) e alinhamento de preços na grade (C3).
