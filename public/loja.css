@@ -36,6 +36,10 @@ h2 { font-size: 2rem; }
 .btn.line { border-color: var(--ink); }
 .btn.line:hover { background: var(--mist); }
 .btn:disabled { opacity: .55; cursor: default; }
+.btn.wa { background: #25d366; color: #000; }
+.btn.wa:hover { background: #3fe07c; }
+.btn.wa[hidden] { display: none; }
+.cart > .btn.wa { margin-bottom: 1.25rem; }
 
 /* Topo */
 .top { background: #000; color: #fff; position: sticky; top: 0; z-index: 20; }

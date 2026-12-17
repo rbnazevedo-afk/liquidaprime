@@ -88,6 +88,7 @@ e aqui fica só a referência.
   (liberado na CSP por hash, calculado sozinho), fontes são da própria loja (sem Google Fonts),
   texto sai comprimido (brotli/gzip) e JS/CSS têm `?v=` para cache de um ano. Ao mudar `public/`, reinicie a loja.
 - **Textos legais** (trocas, privacidade, termos): em `infoPage` de `src/pages.js`, puxam razão social, CNPJ, endereço e e-mail das configurações. Ao mudar, atualize `LEGAL_UPDATED`. Pontos em aberto (decants na Anvisa, importados, fotos das marcas): ver com contador ou advogado.
+- **Erro na compra:** no carrinho e no checkout, qualquer erro mostra o botão "Finalizar pelo WhatsApp" (`data-wa-btn`), já com itens e aviso escritos (pedido do Ruben, 17/12).
 - **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck).
 - **E-mail (desde 17/12/2026):** Brevo (`BREVO_API_KEY`, remetente `EMAIL_FROM`), sai quando o pedido vira pago e quando é marcado como enviado. Falha vira alerta no painel. WhatsApp não é automático (API paga): só botão wa.me com o número do pedido.
 - Limites atuais (sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.

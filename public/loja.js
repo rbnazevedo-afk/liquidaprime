@@ -217,6 +217,17 @@ function totalsHtml(q, withShipping = true) {
     <div class="tot"><dt>Total</dt><dd>${brl(q.total)}</dd></div></dl>`;
 }
 
+// Em qualquer erro do carrinho ou da compra, mostra o botão do WhatsApp com o erro e os itens já escritos.
+const waShow = (root, error, lines = []) => {
+  const btn = $('[data-wa-btn]', root);
+  if (!btn) return;
+  const items = lines.map((l) => `${l.qty}x ${l.name} (${l.label})`).join(', ');
+  const text = `Olá! Tentei comprar pelo site e não consegui finalizar.${items ? ` Itens: ${items}.` : ''} Aviso que apareceu: ${error}`;
+  btn.href = `${btn.href.split('?')[0]}?text=${encodeURIComponent(text)}`;
+  btn.hidden = false;
+};
+const waHide = (root) => { const btn = $('[data-wa-btn]', root); if (btn) btn.hidden = true; };
+
 // ---------- Carrinho ----------
 const cartPage = $('[data-cart]');
 if (cartPage) {
@@ -226,7 +237,8 @@ if (cartPage) {
     const empty = '<div class="empty"><h2>Seu carrinho está vazio</h2><p>Os produtos que você adicionar aparecem aqui.</p><a class="btn dark" href="/ofertas">Ver ofertas</a></div>';
     if (!items.length) { body.innerHTML = empty; return; }
     let q;
-    try { q = await api('/api/carrinho', { items, cep: store.get('cep', ''), coupon: store.get('cupom', ''), ship: shipChoice() }); } catch (e) {
+    try { q = await api('/api/carrinho', { items, cep: store.get('cep', ''), coupon: store.get('cupom', ''), ship: shipChoice() }); waHide(cartPage); } catch (e) {
+      waShow(cartPage, e.message);
       body.innerHTML = `<p class="err">${esc(e.message)}</p><button class="btn line" data-retry>Tentar de novo</button>`;
       $('[data-retry]').addEventListener('click', draw);
       return;
@@ -272,6 +284,7 @@ if (checkout) {
   // Os campos vêm de elements: form.method seria o atributo do formulário.
   const field = (n) => form.elements[n];
   const payMethod = () => $('input[name=method]:checked', form).value;
+  const fail = (msg) => { err.textContent = msg; waShow(checkout, msg, quote?.lines); };
   const refresh = async () => {
     const mine = ++turn;
     const items = cart.items();
@@ -284,7 +297,7 @@ if (checkout) {
         + shipOptionsHtml(q.shipping)
         + (q.shipping ? `<p class="fine">${q.shipping.name ? `${esc(q.shipping.name)}: entrega` : 'Entrega'} em até ${q.shipping.days} dias úteis depois da aprovação.</p>` : '')
         + (q.coupon?.error ? `<p class="err">Cupom ${esc(q.coupon.code)}: ${esc(q.coupon.error)}</p>` : '');
-    } catch (e) { err.textContent = e.message; }
+    } catch (e) { fail(e.message); }
     btn.textContent = payMethod() === 'pix' ? 'Pagar com Pix' : 'Pagar com cartão';
   };
   const lookup = async () => {
@@ -309,10 +322,11 @@ if (checkout) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     err.textContent = '';
+    waHide(checkout);
     const bad = $$('input', form).filter((i) => !i.checkValidity());
     bad.forEach((i) => i.setAttribute('aria-invalid', 'true'));
-    if (bad.length) { err.textContent = 'Preencha os campos marcados em vermelho.'; bad[0].focus(); return; }
-    if (!quote?.shipping) { err.textContent = 'Confira o CEP: não conseguimos calcular o frete.'; field('cep').focus(); return; }
+    if (bad.length) { fail('Preencha os campos marcados em vermelho.'); bad[0].focus(); return; }
+    if (!quote?.shipping) { fail('Confira o CEP: não conseguimos calcular o frete.'); field('cep').focus(); return; }
     btn.disabled = true;
     const label = btn.textContent;
     btn.textContent = 'Criando seu pedido';
@@ -324,7 +338,7 @@ if (checkout) {
       location.href = r.url;
     } catch (ex) {
       await refresh();
-      err.textContent = ex.message;
+      fail(ex.message);
       btn.disabled = false;
       btn.textContent = label;
     }
