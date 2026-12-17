@@ -1,9 +1,9 @@
-// Testes de ponta a ponta. Sobem a loja com dados temporários e um Mercado Pago falso.
+// Testes de ponta a ponta. Sobem a loja com dados temporários e um PagBank falso.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { createHmac, createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 const SERVER = join(import.meta.dirname, '..', 'src', 'server.js');
 const running = [];
 const dirs = [];
-const SECRET = 'segredo-de-teste';
+const TOKEN = 'token-de-teste';
 const PASSWORD = 'senha-so-de-teste';
 
 async function startShop(env = {}) {
@@ -19,7 +19,7 @@ async function startShop(env = {}) {
   dirs.push(dir);
   const port = 20000 + Math.floor(Math.random() * 30000);
   const clean = { ...process.env };
-  for (const k of ['MP_ACCESS_TOKEN', 'MP_WEBHOOK_SECRET', 'BASE_URL', 'NODE_ENV', 'TRUST_PROXY']) delete clean[k];
+  for (const k of ['PAGBANK_TOKEN', 'PAGBANK_SANDBOX', 'BASE_URL', 'NODE_ENV', 'TRUST_PROXY']) delete clean[k];
   const child = spawn(process.execPath, [SERVER], { env: { ...clean, DATA_DIR: dir, PORT: String(port), ...env } });
   running.push(child);
   let log = '';
@@ -42,34 +42,56 @@ async function startShop(env = {}) {
 
 const customer = { name: 'Maria Teste', email: 'maria@example.com', phone: '(11) 98888-7777', cpf: '529.982.247-25', cep: '01310-100', street: 'Avenida Paulista', number: '1000', district: 'Bela Vista', city: 'São Paulo' };
 
-const mp = { payments: new Map(), bodies: [], down: false };
-let mpServer;
+// PagBank falso: guarda os pedidos criados; o teste muda o status da cobrança e avisa a loja.
+const pb = { orders: new Map(), checkouts: new Map(), bodies: [], down: false, auth: [] };
+let pbServer;
 let demo;
 let live;
 let product;
+const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
+
+function pbOrder(body, checkout) {
+  const id = `ORDE_${String(pb.orders.size + 1).padStart(4, '0')}`;
+  const value = body.charges?.[0]?.amount.value ?? body.items.reduce((s, i) => s + i.unit_amount * i.quantity, 0);
+  const o = {
+    id, reference_id: checkout ? undefined : body.reference_id, items: body.items,
+    charges: [{ id: `CHAR_${id}`, status: 'WAITING', amount: { value, currency: 'BRL', summary: { total: value, paid: 0, refunded: 0 } },
+      qr_code: { text: 'PIX-COPIA-E-COLA' }, links: [{ rel: 'QRCODE.PNG', href: `${pb.url}/qrcode/${id}/png` }] }],
+  };
+  pb.orders.set(id, o);
+  return o;
+}
+const charge = (o) => o.charges[0];
+const pay = (o, value = charge(o).amount.value) => Object.assign(charge(o), { status: 'PAID' }).amount.summary.paid = value;
 
 before(async () => {
-  mpServer = createServer(async (req, res) => {
+  pbServer = createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     const send = (d, s = 200) => { res.writeHead(s, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(d)); };
-    if (mp.down) return send({ message: 'fora do ar' }, 503);
-    const url = new URL(req.url, 'http://mp');
+    pb.auth.push(req.headers.authorization);
+    if (pb.down) return send({ error_messages: [{ description: 'fora do ar' }] }, 503);
+    const url = new URL(req.url, 'http://pb');
+    if (url.pathname.startsWith('/qrcode/')) { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG); }
     if (req.method === 'POST') {
       const body = JSON.parse(raw);
-      mp.bodies.push({ path: url.pathname, body });
-      if (url.pathname === '/checkout/preferences') return send({ id: 'pref', init_point: 'https://mp.example/pagar' }, 201);
-      const id = 1000 + mp.payments.size;
-      mp.payments.set(String(id), { id, status: 'pending', currency_id: 'BRL', transaction_amount: body.transaction_amount, external_reference: body.external_reference });
-      return send({ id, point_of_interaction: { transaction_data: { qr_code: 'PIX-COPIA-E-COLA', qr_code_base64: 'iVBORw0KGgo=' } } }, 201);
+      pb.bodies.push({ path: url.pathname, body });
+      if (url.pathname === '/checkouts') {
+        const id = `CHEC_${String(pb.checkouts.size + 1).padStart(4, '0')}`;
+        pb.checkouts.set(id, { id, body, orders: [] });
+        return send({ id, status: 'ACTIVE', links: [{ rel: 'PAY', href: 'https://pagbank.example/pagar', method: 'GET' }] }, 201);
+      }
+      return send(pbOrder(body), 201);
     }
-    if (url.pathname === '/v1/payments/search') return send({ results: [...mp.payments.values()].filter((p) => p.external_reference === url.searchParams.get('external_reference')) });
-    const p = mp.payments.get(url.pathname.split('/').pop());
-    return p ? send(p) : send({ message: 'Payment not found' }, 404);
+    const [, kind, id] = url.pathname.split('/');
+    if (kind === 'checkouts' && pb.checkouts.has(id)) { const c = pb.checkouts.get(id); return send({ id, status: 'ACTIVE', payments: c.orders.map((o) => ({ id: o.id })) }); }
+    if (kind === 'orders' && pb.orders.has(id)) return send(pb.orders.get(id));
+    return send({ error_messages: [{ code: 'NOT_FOUND' }] }, 404);
   });
-  await new Promise((r) => mpServer.listen(0, '127.0.0.1', r));
+  await new Promise((r) => pbServer.listen(0, '127.0.0.1', r));
+  pb.url = `http://127.0.0.1:${pbServer.address().port}`;
   [demo, live] = await Promise.all([
     startShop(),
-    startShop({ MP_ACCESS_TOKEN: 'TEST-falso', MP_WEBHOOK_SECRET: SECRET, MP_API_URL: `http://127.0.0.1:${mpServer.address().port}`, BASE_URL: 'https://loja.example' }),
+    startShop({ PAGBANK_TOKEN: TOKEN, PAGBANK_API_URL: pb.url, BASE_URL: 'https://loja.example' }),
   ]);
   for (const shop of [demo, live]) assert.equal((await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD })).status, 200);
   const { data } = await live.call('/api/admin/produtos', 'POST', { name: 'Camisa <b>X</b>', brand: 'Marca', category_id: 1, price: 10000, old_price: 20000, active: true, description: 'Teste', images: [], variants: [{ label: 'M', stock: 5 }, { label: 'G', stock: 0 }] });
@@ -77,16 +99,18 @@ before(async () => {
 });
 after(() => {
   running.forEach((c) => c.kill());
-  mpServer.close();
+  pbServer.close();
   setTimeout(() => dirs.forEach((d) => { try { rmSync(d, { recursive: true, force: true }); } catch { /* o Windows pode segurar o arquivo */ } }), 300);
 });
 
 const stock = async () => (await live.call(`/api/admin/produtos/${product.id}`)).data.variants[0].stock;
 const buy = (extra = {}) => live.call('/api/pedidos', 'POST', { ...customer, method: 'pix', items: [{ v: product.variants[0].id, q: 1 }], ...extra });
-const lastPayment = () => [...mp.payments.values()].at(-1);
-function notify(id, secret = SECRET, ts = String(Date.now())) {
-  const v1 = createHmac('sha256', secret).update(`id:${id};request-id:req-1;ts:${ts};`).digest('hex');
-  return live.call(`/webhooks/mercadopago?data.id=${id}&type=payment`, 'POST', { type: 'payment', data: { id } }, { 'x-signature': `ts=${ts},v1=${v1}`, 'x-request-id': 'req-1' });
+const lastOrder = () => [...pb.orders.values()].at(-1);
+// Aviso do PagBank: o corpo é o pedido, assinado com sha256("token-corpo").
+function notify(o, token = TOKEN) {
+  const body = Buffer.from(JSON.stringify(o));
+  const sig = createHash('sha256').update(`${token}-`).update(body).digest('hex');
+  return live.call('/webhooks/pagbank', 'POST', body, { 'Content-Type': 'application/json', 'x-authenticity-token': sig });
 }
 const orderBy = async (url) => (await live.call('/api/admin/pedidos')).data.find((o) => o.link === url);
 
@@ -132,59 +156,91 @@ test('Pix: reserva estoque, confirma pelo aviso assinado e não confirma duas ve
   const r = await buy({ expected_total: 11990 });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(await stock(), before - 1);
-  const pay = lastPayment();
-  assert.equal(pay.transaction_amount, 119.9);
-  assert.ok((await live.call(r.data.url)).data.includes('PIX-COPIA-E-COLA'));
+  const o = lastOrder();
+  const sent = pb.bodies.at(-1).body;
+  assert.equal(sent.charges[0].amount.value, 11990);
+  assert.equal(sent.charges[0].payment_method.type, 'PIX');
+  assert.deepEqual(sent.notification_urls, ['https://loja.example/webhooks/pagbank']);
+  assert.equal(pb.auth.at(-1), `Bearer ${TOKEN}`);
+  assert.match(sent.charges[0].payment_method.pix.expiration_date, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d-03:00$/);
+  const page = (await live.call(r.data.url)).data;
+  assert.ok(page.includes('PIX-COPIA-E-COLA'));
+  assert.ok(page.includes(`data:image/png;base64,${PNG.toString('base64')}`), 'QR Code guardado na loja');
 
-  pay.status = 'approved';
-  assert.equal((await notify(pay.id, 'errado')).status, 401);
-  assert.equal((await notify(pay.id, SECRET, '1704908010')).status, 401, 'aviso antigo é recusado');
+  pay(o);
+  assert.equal((await notify(o, 'token-errado')).status, 401);
+  assert.equal((await live.call('/webhooks/pagbank', 'POST', o)).status, 401, 'aviso sem assinatura é recusado');
   assert.equal((await orderBy(r.data.url)).status, 'pendente');
-  assert.equal((await notify(pay.id)).status, 200);
-  await notify(pay.id);
-  const o = await orderBy(r.data.url);
-  assert.equal(o.status, 'pago');
+  // O corpo do aviso não vale nada: o status é sempre consultado no PagBank.
+  assert.equal((await notify({ ...o, charges: [] })).status, 200);
+  await notify(o);
+  const done = await orderBy(r.data.url);
+  assert.equal(done.status, 'pago');
   assert.equal(await stock(), before - 1);
 
-  pay.status = 'refunded';
-  await notify(pay.id);
+  charge(o).amount.summary.refunded = charge(o).amount.value;
+  await notify(o);
   assert.equal((await orderBy(r.data.url)).status, 'reembolsado');
+});
+
+test('aviso falso com corpo de pago não libera o pedido', async () => {
+  const r = await buy();
+  const o = lastOrder();
+  const fake = structuredClone(o);
+  fake.charges[0].status = 'PAID';
+  fake.charges[0].amount.summary.paid = fake.charges[0].amount.value;
+  assert.equal((await notify(fake)).status, 200);
+  assert.equal((await orderBy(r.data.url)).status, 'pendente');
+  await live.call(`/api/admin/pedidos/${(await orderBy(r.data.url)).id}/cancelar`, 'POST', {});
 });
 
 test('pagamento com valor menor não libera o pedido', async () => {
   const r = await buy();
-  const pay = lastPayment();
-  Object.assign(pay, { status: 'approved', transaction_amount: 1 });
-  await notify(pay.id);
-  const o = await orderBy(r.data.url);
-  assert.equal(o.status, 'pendente');
-  assert.match(o.alert, /valor diferente/);
-  await live.call(`/api/admin/pedidos/${o.id}/cancelar`, 'POST', {});
+  const o = lastOrder();
+  pay(o, 1);
+  await notify(o);
+  const order = await orderBy(r.data.url);
+  assert.equal(order.status, 'pendente');
+  assert.match(order.alert, /valor diferente/);
+  await live.call(`/api/admin/pedidos/${order.id}/cancelar`, 'POST', {});
 });
 
 test('cancelamento devolve estoque e pagamento atrasado reserva de novo', async () => {
   const before = await stock();
   const r = await buy();
-  const pay = lastPayment();
+  const o = lastOrder();
   const id = (await orderBy(r.data.url)).id;
   await live.call(`/api/admin/pedidos/${id}/cancelar`, 'POST', {});
   assert.equal(await stock(), before);
-  pay.status = 'approved';
-  await notify(pay.id);
-  const o = await orderBy(r.data.url);
-  assert.equal(o.status, 'pago');
-  assert.match(o.alert, /depois do prazo/);
+  pay(o);
+  await notify(o);
+  const order = await orderBy(r.data.url);
+  assert.equal(order.status, 'pago');
+  assert.match(order.alert, /depois do prazo/);
   assert.equal(await stock(), before - 1);
 });
 
-test('cartão: envia ao Mercado Pago com total correto e cupom', async () => {
+test('cartão: envia ao Checkout PagBank com total correto, cupom e parcelas, e confirma pelo aviso', async () => {
   await live.call('/api/admin/cupons', 'POST', { code: 'dez', percent: 10, min_total: 0 });
   const r = await buy({ method: 'cartao', coupon: 'DEZ' });
-  const { path, body } = mp.bodies.at(-1);
-  assert.equal(path, '/checkout/preferences');
-  assert.equal(body.items.reduce((s, i) => s + i.unit_price * i.quantity, 0), 109.9);
-  assert.equal(body.back_urls.success, `https://loja.example${r.data.url}`);
-  assert.ok((await live.call(r.data.url)).data.includes('https://mp.example/pagar'));
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const { path, body } = pb.bodies.at(-1);
+  assert.equal(path, '/checkouts');
+  assert.equal(body.items.reduce((s, i) => s + i.unit_amount * i.quantity, 0), 10990);
+  assert.equal(body.redirect_url, `https://loja.example${r.data.url}`);
+  assert.deepEqual(body.payment_methods, [{ type: 'CREDIT_CARD' }]);
+  assert.equal(body.payment_methods_configs[0].config_options[0].option, 'INSTALLMENTS_LIMIT');
+  assert.equal(body.customer.tax_id, '52998224725');
+  assert.ok((await live.call(r.data.url)).data.includes('https://pagbank.example/pagar'));
+
+  // O cliente paga no PagBank: nasce um pedido ligado ao checkout, sem a referência da loja.
+  const checkout = [...pb.checkouts.values()].at(-1);
+  const o = pbOrder(body, true);
+  checkout.orders.push(o);
+  pay(o);
+  const order = await orderBy(r.data.url);
+  assert.equal((await live.call(`/api/admin/pedidos/${order.id}/conferir`, 'POST', {})).status, 200);
+  assert.equal((await orderBy(r.data.url)).status, 'pago');
 });
 
 test('o preço vem do servidor, e total divergente é recusado', async () => {
@@ -201,16 +257,16 @@ test('não vende mais do que há no estoque nem com dados inválidos', async () 
   assert.equal(await stock(), n);
 });
 
-test('falha do Mercado Pago não deixa estoque preso', async () => {
+test('falha do PagBank não deixa estoque preso', async () => {
   const before = await stock();
-  mp.down = true;
+  pb.down = true;
   const r = await buy();
-  mp.down = false;
+  pb.down = false;
   assert.equal(r.status, 502);
   assert.equal(await stock(), before);
 });
 
-test('simulação de pagamento não existe com o Mercado Pago ligado', async () => {
+test('simulação de pagamento não existe com o PagBank ligado', async () => {
   const token = 'a'.repeat(32);
   assert.equal((await live.call(`/api/pedido/${token}/simular`, 'POST', {})).status, 403);
 });

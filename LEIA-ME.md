@@ -6,7 +6,7 @@
 2. Deixe a janela preta aberta: ela é o servidor. Fechar a janela desliga a loja.
 3. No primeiro acesso ao painel, em http://localhost:3000/admin, digite o código de 8 números que aparece na janela preta e crie a senha.
 
-Sem o Mercado Pago conectado, a loja fica em modo de teste e os pagamentos são simulados.
+Sem o PagBank conectado, a loja fica em modo de teste e os pagamentos são simulados.
 
 ## O que fazer no painel
 
@@ -22,19 +22,21 @@ Sem o Mercado Pago conectado, a loja fica em modo de teste e os pagamentos são 
 
 A tela Resumo mostra o que falta antes de vender de verdade.
 
-## Conectar o Mercado Pago
+## Conectar o PagBank
 
-A conta precisa ser a da loja, com uma chave Pix cadastrada.
+A conta precisa ser a da loja (PagBank/PagSeguro), com uma chave Pix cadastrada. O Pix aparece com QR Code na própria loja; o cartão de crédito é pago no site do PagBank, e a loja nunca vê o cartão.
 
-1. Em mercadopago.com.br/developers, abra **Suas integrações** e crie uma aplicação.
-2. Copie o arquivo `.env.example` com o nome `.env`.
-3. Cole o **Access Token** em `MP_ACCESS_TOKEN`. Comece pelo token de teste.
-4. Depois de publicar, abra **Webhooks** na aplicação, marque o evento **Pagamentos** e informe `https://SEU-DOMINIO/webhooks/mercadopago`.
-5. Copie a assinatura secreta para `MP_WEBHOOK_SECRET` e reinicie a loja.
+1. Entre na conta pelo site do PagBank e gere o **token** em **Venda online > Integrações**. Para testar antes, use o token da conta de testes (sandbox) do site developer.pagbank.com.br e coloque `PAGBANK_SANDBOX=1`.
+2. Copie o arquivo `.env.example` com o nome `.env` (ou use as variáveis da hospedagem).
+3. Coloque o token em `PAGBANK_TOKEN` e reinicie a loja.
 
-O Access Token dá acesso à conta. Não envie por mensagem nem coloque em site público.
+Não é preciso cadastrar endereço de aviso no PagBank: a loja informa `https://SEU-DOMINIO/webhooks/pagbank` em cada cobrança, e o PagBank assina cada aviso com o próprio token. Por isso a loja só recebe avisos depois de publicada com `BASE_URL`.
 
-Antes de divulgar, faça uma compra real de valor baixo no Pix e outra no cartão. Confira se as duas aparecem como pagas no painel e peça o reembolso no Mercado Pago.
+O token dá acesso à conta. Não envie por mensagem nem coloque em site público.
+
+Parcelas: em Configurações, "Máximo de parcelas" limita o parcelamento, e "Parcelas sem juros" diz até quantas parcelas os juros ficam por conta da loja. O cartão de débito depende de liberação do PagBank e está desligado.
+
+Antes de divulgar, faça uma compra real de valor baixo no Pix e outra no cartão. Confira se as duas aparecem como pagas no painel e peça o reembolso no PagBank.
 
 ## Publicar na internet
 
@@ -46,7 +48,7 @@ Variáveis do serviço:
 |---|---|
 | `BASE_URL` | o endereço oficial, com https |
 | `TRUST_PROXY` | `x-real-ip` |
-| `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` | do Mercado Pago, digitados no painel da Railway |
+| `PAGBANK_TOKEN` | do PagBank, digitado no painel da Railway |
 
 - A loja publicada começa sem produtos. Os de exemplo só existem no computador.
 - Todo outro endereço, como o `www`, leva para o de `BASE_URL`.
@@ -63,12 +65,12 @@ Pare a loja e copie a pasta `data` inteira, ou a pasta de `DATA_DIR`. Ela guarda
 
 - A loja não envia e-mail. O cliente acompanha pela página do pedido, e o painel abre o WhatsApp com a mensagem pronta.
 - O frete é uma tabela por região, sem integração com Correios ou transportadora.
-- O reembolso é feito no Mercado Pago. O pedido muda para "Reembolsado" quando o aviso chega.
+- O reembolso é feito no PagBank. O pedido muda para "Reembolsado" quando o aviso chega.
 - A nota fiscal é emitida fora da loja.
 - O cliente compra sem criar conta.
 
 ## Para quem for programar
 
-`npm test` sobe a loja com dados temporários e um Mercado Pago falso, e testa compra, estoque, pagamento e painel.
+`npm test` sobe a loja com dados temporários e um PagBank falso, e testa compra, estoque, pagamento e painel.
 
-`src/server.js` (rotas), `src/pages.js` (páginas), `src/orders.js` (pedidos e estoque), `src/payments.js` (Mercado Pago), `src/admin.js` (painel), `src/db.js` (banco), `public/` (estilos e scripts).
+`src/server.js` (rotas), `src/pages.js` (páginas), `src/orders.js` (pedidos e estoque), `src/payments.js` (PagBank), `src/admin.js` (painel), `src/db.js` (banco), `public/` (estilos e scripts).

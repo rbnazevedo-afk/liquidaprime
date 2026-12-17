@@ -151,7 +151,7 @@ export function home() {
 </div></section>
 <section class="wrap facts"><ul>
   <li>${icon('seal')}<span><b>Produtos originais</b> de marcas conhecidas</span></li>
-  <li>${icon('lock')}<span><b>Pix ou cartão</b> processados pelo Mercado Pago</span></li>
+  <li>${icon('lock')}<span><b>Pix ou cartão</b> processados pelo PagBank</span></li>
   <li>${icon('back')}<span><b>7 dias para devolver</b> depois de receber</span></li>
   <li>${icon('truck')}<span><b>Todo o Brasil</b>, com prazo calculado pelo CEP</span></li>
 </ul></section>
@@ -239,7 +239,7 @@ export function productPage(p) {
     <div class="side-acts"><button data-fav="${p.id}" aria-pressed="false">${icon('heart')}<span>Favoritar</span></button><button data-share>${icon('share')}<span>Compartilhar</span></button>
       ${s.whatsapp && html`<a href="${waLink(`Olá! Tenho uma dúvida sobre: ${p.name}`)}" target="_blank" rel="noopener">${icon('whatsapp')}<span>Tirar dúvida</span></a>`}</div>
     <form class="ship" data-ship="${p.price}"><label for="cep">Calcule o frete e o prazo</label><div><input id="cep" name="cep" inputmode="numeric" autocomplete="postal-code" placeholder="Seu CEP" maxlength="9" required><button class="btn line">Calcular</button></div><p aria-live="polite"></p></form>
-    <ul class="promises"><li>${icon('back')} Devolva em até 7 dias depois de receber. <a href="/trocas-e-devolucoes">Como funciona</a></li><li>${icon('lock')} Pagamento processado pelo Mercado Pago.</li></ul>
+    <ul class="promises"><li>${icon('back')} Devolva em até 7 dias depois de receber. <a href="/trocas-e-devolucoes">Como funciona</a></li><li>${icon('lock')} Pagamento processado pelo PagBank.</li></ul>
   </div>
 </div>
 ${p.description && html`<section class="desc"><h2>Sobre o produto</h2>${p.description.split(/\n{2,}/).map((t) => html`<p>${t.split('\n').flatMap((l, i) => i ? [raw('<br>'), l] : [l])}</p>`)}</section>`}
@@ -275,7 +275,7 @@ export function checkoutPage() {
     </div></section>
     <section><h2>Pagamento</h2><div class="pay">
       <label><input type="radio" name="method" value="pix" checked><span><b>Pix</b><small>${s.pix_discount > 0 ? `${s.pix_discount}% de desconto. ` : ''}O QR Code aparece na próxima tela e vale por 30 minutos.</small></span></label>
-      <label><input type="radio" name="method" value="cartao"><span><b>Cartão de crédito ou débito</b><small>${s.installments_max > 1 ? `Crédito em até ${s.installments_max}x. ` : ''}Você digita os dados do cartão no site do Mercado Pago.</small></span></label>
+      <label><input type="radio" name="method" value="cartao"><span><b>Cartão de crédito</b><small>${s.installments_max > 1 ? `Em até ${s.installments_max}x. ` : ''}Você digita os dados do cartão no site do PagBank.</small></span></label>
     </div></section>
   </div>
   <aside class="sum"><h2>Resumo</h2><div data-sum></div>
@@ -307,9 +307,9 @@ export function orderPage(o) {
 ${at >= 0 && html`<ol class="flow">${flow.map((f, i) => html`<li class="${i <= at ? 'done' : ''}" ${i === at && raw('aria-current="step"')}>${STATUS[f]}</li>`)}</ol>`}
 <div class="order-grid"><div>
 ${o.status === 'pendente' && html`<section class="paybox">
-  ${simulated ? html`<h2>Modo de teste</h2><p>Com a conta do Mercado Pago ativada, ${o.method === 'pix' ? 'o QR Code do Pix aparece aqui' : 'o cliente é levado ao site do Mercado Pago para digitar o cartão'}. Por enquanto, use o botão para simular a aprovação.</p><button class="btn dark" data-simulate>Simular pagamento aprovado</button>`
+  ${simulated ? html`<h2>Modo de teste</h2><p>Com a conta do PagBank ativada, ${o.method === 'pix' ? 'o QR Code do Pix aparece aqui' : 'o cliente é levado ao site do PagBank para digitar o cartão'}. Por enquanto, use o botão para simular a aprovação.</p><button class="btn dark" data-simulate>Simular pagamento aprovado</button>`
     : o.method === 'pix' ? html`<h2>Pague ${brl(o.total)} com Pix</h2><div class="pix">${o.pix_image && html`<img src="data:image/png;base64,${o.pix_image}" alt="QR Code do Pix" width="220" height="220">`}<div><p>Abra o aplicativo do seu banco, escolha Pix e leia o QR Code ou cole o código.</p><textarea readonly rows="4" aria-label="Código Pix">${o.pix_code}</textarea><button class="btn gold" data-copy>Copiar código Pix</button><p>Vale até ${date(o.expires)}. Esta página atualiza sozinha quando o pagamento cair.</p></div></div>`
-      : html`<h2>Pague ${brl(o.total)} com cartão</h2><p>Você vai para o site do Mercado Pago. O link vale até ${date(o.expires)}.</p><a class="btn gold" href="${o.payment_url}">Pagar no Mercado Pago</a>`}
+      : html`<h2>Pague ${brl(o.total)} com cartão</h2><p>Você vai para o site do PagBank. O link vale até ${date(o.expires)}.</p><a class="btn gold" href="${o.payment_url}">Pagar no PagBank</a>`}
 </section>`}
 ${o.status === 'pago' && html`<section><h2>Próximo passo</h2><p>A loja vai separar e enviar seu pedido. O prazo é de até ${o.shipping_days} dias úteis depois da aprovação.</p></section>`}
 ${o.status === 'cancelado' && html`<section><h2>O que aconteceu</h2><p>O pagamento não foi confirmado no prazo. Se você pagou, fale com a loja e informe o número do pedido.</p><a class="btn dark" href="/">Voltar às compras</a></section>`}
@@ -334,9 +334,9 @@ export function infoPage(slug) {
     'entrega-e-pagamento': ['Entrega e pagamento', html`<h2>Frete e prazo</h2><p>O prazo conta em dias úteis, depois da aprovação do pagamento.${s.free_shipping > 0 && ` O frete é grátis em compras a partir de ${brl(s.free_shipping)}.`}</p>
       <table><thead><tr><th>Região</th><th>Frete</th><th>Prazo</th></tr></thead><tbody>${Object.entries(names).map(([k, n]) => html`<tr><td>${n}</td><td>${s.shipping[k].price ? brl(s.shipping[k].price) : 'Grátis'}</td><td>até ${s.shipping[k].days} dias úteis</td></tr>`)}</tbody></table>
       <h2>Pix</h2><p>O QR Code vale por 30 minutos.${s.pix_discount > 0 && ` Pagando com Pix você tem ${s.pix_discount}% de desconto.`} Se o prazo passar, o pedido é cancelado e nada é cobrado.</p>
-      <h2>Cartão</h2><p>O pagamento acontece no site do Mercado Pago${s.installments_max > 1 && `, em até ${s.installments_max}x no crédito`}. O valor das parcelas e os juros, se houver, aparecem lá antes de você confirmar. A loja não recebe os dados do seu cartão.</p>`],
+      <h2>Cartão</h2><p>O pagamento acontece no site do PagBank${s.installments_max > 1 && `, em até ${s.installments_max}x no crédito`}. O valor das parcelas e os juros, se houver, aparecem lá antes de você confirmar. A loja não recebe os dados do seu cartão.</p>`],
     'privacidade': ['Política de privacidade', html`<h2>O que coletamos</h2><p>Nome, e-mail, celular, CPF e endereço, informados por você ao fechar um pedido. Usamos esses dados para cobrar, emitir nota, entregar e atender você.</p>
-      <h2>Com quem compartilhamos</h2><p>Com o Mercado Pago, que processa o pagamento, e com a transportadora, que faz a entrega. O CEP é consultado no serviço ViaCEP para preencher o endereço. As fontes do site são carregadas do Google, que recebe o endereço IP do seu aparelho. Não vendemos seus dados.</p>
+      <h2>Com quem compartilhamos</h2><p>Com o PagBank, que processa o pagamento, e com a transportadora, que faz a entrega. O CEP é consultado no serviço ViaCEP para preencher o endereço. Não vendemos seus dados.</p>
       <h2>O que fica no seu aparelho</h2><p>Carrinho, favoritos e produtos vistos ficam guardados no seu navegador. O site não usa cookies de publicidade nem de rastreamento.</p>
       <h2>Seus direitos</h2><p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir acesso, correção ou exclusão dos seus dados por ${contact}. Dados de compras podem ser mantidos pelo prazo que a lei fiscal exige.</p>`],
     'termos': ['Termos de uso', html`<h2>Quem vende</h2><p>Este site é operado por ${s.legal_name || s.store_name}${s.cnpj && `, CNPJ ${s.cnpj}`}${s.address && `, ${s.address}`}.</p>
