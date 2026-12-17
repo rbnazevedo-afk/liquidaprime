@@ -88,13 +88,17 @@ async function overview(main) {
   <section class="backup"><h2>Cópia de segurança</h2>
   <p>${r.last_backup ? `Última cópia baixada em ${esc(date(r.last_backup))}.` : 'Nenhuma cópia baixada ainda.'}${!r.last_backup || Date.now() - r.last_backup > 7 * 86_400_000 ? ' <b>Baixe uma agora.</b>' : ''}
   <small class="hint">Um arquivo .zip com produtos, pedidos, clientes, cupons, configurações e fotos. Baixe uma vez por semana e guarde no computador, em lugar seguro.</small></p>
-  <button class="btn main" data-backup>Baixar cópia de segurança</button></section>`;
+  <button class="btn main" data-backup>Baixar cópia de segurança</button></section>
+  <section class="backup"><h2>Homologação PagBank</h2>
+  <p>${r.homolog_ready ? 'Faz um Pix e um cartão de teste no ambiente de testes do PagBank e baixa o arquivo para anexar no formulário de homologação. Nada é cobrado.' : 'Para liberar o botão, coloque o token de testes do PagBank (portaldev.pagbank.com.br, aba Tokens) na variável PAGBANK_SANDBOX_TOKEN da Railway.'}</p>
+  ${r.homolog_ready ? '<button class="btn" data-homolog>Gerar arquivo para homologação</button>' : ''}</section>`;
   main.addEventListener('click', guard(async (e) => {
     const d = e.target.closest('button')?.dataset ?? {};
     if (d.go) go(d.go, d.arg);
     if (d.edit) { go('produtos', Number(d.edit)); }
     if (d.ok) { await api(`pedidos/${d.ok}/ok`, 'POST', {}); go('resumo'); }
     if ('backup' in d) await downloadBackup(e.target.closest('button'));
+    if ('homolog' in d) await downloadFile(e.target.closest('button'), '/api/admin/homologacao', 'Gerar arquivo para homologação', 'Arquivo baixado. Anexe no formulário de homologação do PagBank.');
   }));
 }
 
@@ -113,6 +117,22 @@ async function downloadBackup(btn) {
     toast('Cópia baixada. Guarde o arquivo em lugar seguro.');
     go('resumo');
   } finally { btn.disabled = false; btn.textContent = 'Baixar cópia de segurança'; }
+}
+
+async function downloadFile(btn, url, label, done) {
+  btn.disabled = true;
+  btn.textContent = 'Preparando...';
+  try {
+    let res;
+    try { res = await fetch(url); } catch { throw new Error('Sem conexão com a loja. Tente de novo.'); }
+    if (res.status === 401) { login(); return; }
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não deu para gerar o arquivo. Tente de novo.');
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'arquivo';
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    toast(done);
+  } finally { btn.disabled = false; btn.textContent = label; }
 }
 
 // ---------- Produtos ----------

@@ -36,6 +36,8 @@ O token dá acesso à conta. Não envie por mensagem nem coloque em site públic
 
 Parcelas: em Configurações, "Máximo de parcelas" limita o parcelamento, e "Parcelas sem juros" diz até quantas parcelas os juros ficam por conta da loja. O cartão de débito depende de liberação do PagBank e está desligado.
 
+**Liberação do PagBank (homologação).** Antes da primeira venda, o PagBank precisa liberar a conta; até lá, o pagamento dá erro e a loja oferece o WhatsApp. Para pedir: crie a conta de testes em portaldev.pagbank.com.br, copie o token da aba Tokens para a variável `PAGBANK_SANDBOX_TOKEN` da Railway, clique em "Gerar arquivo para homologação" no Resumo do painel e anexe o arquivo no formulário da página "Solicitar homologação" do PagBank. O prazo deles é de até 4 dias úteis.
+
 Antes de divulgar, faça uma compra real de valor baixo no Pix e outra no cartão. Confira se as duas aparecem como pagas no painel e peça o reembolso no PagBank.
 
 ## Ligar o frete do SuperFrete

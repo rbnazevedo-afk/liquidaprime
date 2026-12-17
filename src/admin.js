@@ -9,6 +9,7 @@ import { paymentsReady, PRODUCTION, BASE_URL } from './payments.js';
 import { freteReady, freteToken } from './frete.js';
 import { notifyOrder, emailReady } from './email.js';
 import { backupZip } from './backup.js';
+import { homologReady, homologationLog } from './homologacao.js';
 
 const COOKIE = 'lp_admin';
 const SESSION_MS = 7 * 86_400_000;
@@ -196,6 +197,7 @@ function overview() {
     reviews: get('SELECT COUNT(*) AS n FROM reviews WHERE approved = 0').n,
     alerts: all("SELECT id, code, alert FROM orders WHERE alert <> '' ORDER BY id DESC LIMIT 10"),
     last_backup: s.last_backup,
+    homolog_ready: homologReady,
     low: all(`SELECT p.id, p.name, v.label, v.stock FROM variants v JOIN products p ON p.id = v.product_id
       WHERE p.active = 1 AND v.stock <= 2 ORDER BY v.stock, p.name LIMIT 12`),
     checklist: [
@@ -273,6 +275,17 @@ export const adminRoutes = [
     const day = new Date().toISOString().slice(0, 10);
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': data.length, 'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="liquidaprime-backup-${day}.zip"` });
+    res.end(data);
+  }],
+
+  // Arquivo de pedidos e respostas do sandbox do PagBank, para anexar no pedido de homologação.
+  ['GET', /^\/api\/admin\/homologacao$/, async ({ res }) => {
+    if (!homologReady) throw new UserError('Falta colocar PAGBANK_SANDBOX_TOKEN nas variáveis da hospedagem.', 400);
+    rateLimit('homologacao', 10, 60 * 60_000);
+    const data = Buffer.from(JSON.stringify(await homologationLog(), null, 2));
+    const day = new Date().toISOString().slice(0, 10);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': data.length, 'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename="homologacao-pagbank-${day}.json"` });
     res.end(data);
   }],
 

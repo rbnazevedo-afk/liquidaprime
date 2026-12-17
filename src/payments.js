@@ -82,35 +82,30 @@ async function qrImage(url) {
   } catch { return ''; }
 }
 
-export async function startPayment(order, items, settings) {
-  if (simulated) return {};
-  if (!paymentsReady) throw new UserError('O pagamento on-line ainda não foi ativado. Fale com a loja pelo WhatsApp.', 503);
-  const notify = PUBLIC ? `${BASE_URL}${WEBHOOK_PATH}` : null;
-
-  if (order.method === 'pix') {
-    const o = await pb('POST', '/orders', {
+// Corpo da cobrança Pix (POST /orders) e do Checkout do cartão (POST /checkouts).
+// Usados na venda e no arquivo de homologação, para o PagBank ver exatamente o que a loja envia.
+const notifyUrl = () => (PUBLIC ? `${BASE_URL}${WEBHOOK_PATH}` : null);
+export function pixBody(order, items, settings) {
+  const notify = notifyUrl();
+  return {
+    reference_id: order.code,
+    customer: customerOf(order),
+    items: itemsFor(order, items),
+    charges: [{
       reference_id: order.code,
-      customer: customerOf(order),
-      items: itemsFor(order, items),
-      charges: [{
-        reference_id: order.code,
-        description: `Pedido ${order.code} - ${settings.store_name}`.slice(0, 64),
-        amount: { value: order.total, currency: 'BRL' },
-        payment_method: { type: 'PIX', pix: { expiration_date: isoDate(order.expires) } },
-      }],
-      ...(notify && { notification_urls: [notify] }),
-    }, order.token);
-    const charge = o.charges?.[0];
-    const qr = charge?.qr_code ?? o.qr_codes?.[0];
-    if (!o.id || !qr?.text) throw new Error('PagBank não devolveu o código Pix');
-    const png = link(charge?.links, 'QRCODE.PNG') ?? link(qr.links, 'QRCODE.PNG');
-    return { payment_id: o.id, pix_code: qr.text, pix_image: await qrImage(png) };
-  }
-
+      description: `Pedido ${order.code} - ${settings.store_name}`.slice(0, 64),
+      amount: { value: order.total, currency: 'BRL' },
+      payment_method: { type: 'PIX', pix: { expiration_date: isoDate(order.expires) } },
+    }],
+    ...(notify && { notification_urls: [notify] }),
+  };
+}
+export function checkoutBody(order, items, settings) {
+  const notify = notifyUrl();
   const back = `${BASE_URL}/pedido/${order.token}`;
   const cardConfig = [{ option: 'INSTALLMENTS_LIMIT', value: String(settings.installments_max) }];
   if (settings.installments_free > 1) cardConfig.push({ option: 'INTEREST_FREE_INSTALLMENTS', value: String(Math.min(settings.installments_free, settings.installments_max)) });
-  const c = await pb('POST', '/checkouts', {
+  return {
     reference_id: order.code,
     expiration_date: isoDate(order.expires),
     customer: customerOf(order),
@@ -120,7 +115,23 @@ export async function startPayment(order, items, settings) {
     soft_descriptor: settings.store_name.normalize('NFD').replace(/[^A-Za-z0-9 ]/g, '').slice(0, 17),
     ...(PUBLIC && { redirect_url: back, return_url: back }),
     ...(notify && { payment_notification_urls: [notify] }),
-  }, order.token);
+  };
+}
+
+export async function startPayment(order, items, settings) {
+  if (simulated) return {};
+  if (!paymentsReady) throw new UserError('O pagamento on-line ainda não foi ativado. Fale com a loja pelo WhatsApp.', 503);
+
+  if (order.method === 'pix') {
+    const o = await pb('POST', '/orders', pixBody(order, items, settings), order.token);
+    const charge = o.charges?.[0];
+    const qr = charge?.qr_code ?? o.qr_codes?.[0];
+    if (!o.id || !qr?.text) throw new Error('PagBank não devolveu o código Pix');
+    const png = link(charge?.links, 'QRCODE.PNG') ?? link(qr.links, 'QRCODE.PNG');
+    return { payment_id: o.id, pix_code: qr.text, pix_image: await qrImage(png) };
+  }
+
+  const c = await pb('POST', '/checkouts', checkoutBody(order, items, settings), order.token);
   const url = link(c.links, 'PAY');
   if (!c.id || !url) throw new Error('PagBank não devolveu o endereço de pagamento');
   return { payment_id: c.id, payment_url: url };
