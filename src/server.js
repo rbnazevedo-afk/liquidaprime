@@ -6,7 +6,7 @@ import { all, get, run, settings, categories, listProducts, productBy, brands, f
 import { UserError, rateLimit, normalize, slugify } from './util.js';
 import * as pages from './pages.js';
 import { quote, createOrder, shippingFor, orderByToken, itemsOf, markPaid, syncOrder, paymentNotice, expireOrders } from './orders.js';
-import { simulated, paymentsReady, validSignature, BASE_URL, PRODUCTION } from './payments.js';
+import { simulated, paymentsReady, validSignature, noticeOrderId, WEBHOOK_PATH, BASE_URL, PRODUCTION } from './payments.js';
 import { adminRoutes, isAdmin, announceSetup, cleanPhotos } from './admin.js';
 import { illustration } from './illustrations.js';
 import { staticFile, asset, STORE_CSS_HASH, FONTS } from './assets.js';
@@ -172,16 +172,17 @@ async function handle(req, res) {
   if (path.startsWith('/api/admin/')) return handleApi(ctx, adminRoutes, true);
   if (path.startsWith('/api/')) return handleApi(ctx, shopApi, false);
 
-  if (req.method === 'POST' && path === '/webhooks/mercadopago') {
+  if (req.method === 'POST' && path === WEBHOOK_PATH) {
+    const raw = await readBody(req, 100_000);
+    if (!paymentsReady) return json(res, { ok: true });
+    if (!validSignature(req, raw)) return json(res, { error: 'assinatura inválida' }, 401);
     let body = {};
-    try { body = JSON.parse((await readBody(req, 50_000)).toString('utf8') || '{}') ?? {}; } catch { /* alguns avisos chegam sem corpo */ }
-    const type = url.searchParams.get('type') ?? url.searchParams.get('topic') ?? body.type;
-    const id = String(url.searchParams.get('data.id') ?? body.data?.id ?? url.searchParams.get('id') ?? '');
-    if (!paymentsReady || type !== 'payment' || !/^\d{1,30}$/.test(id)) return json(res, { ok: true });
-    if (!validSignature(req, id)) return json(res, { error: 'assinatura inválida' }, 401);
+    try { body = JSON.parse(raw.toString('utf8') || '{}') ?? {}; } catch { /* aviso sem corpo válido */ }
+    const id = noticeOrderId(body);
+    if (!id) return json(res, { ok: true });
     try { await paymentNotice(id); } catch (e) {
       console.error('[aviso]', e.message);
-      // 404: pagamento inexistente (ex.: simulação). Os demais erros pedem nova tentativa.
+      // 404: pedido inexistente no PagBank. Os demais erros pedem nova tentativa.
       if (e.status !== 404) return json(res, { error: 'tente de novo' }, 500);
     }
     return json(res, { ok: true });
@@ -276,7 +277,7 @@ server.listen(port, PRODUCTION ? '0.0.0.0' : '127.0.0.1', () => {
   console.log(`\n  ${settings().store_name} no ar: http://localhost:${server.address().port}`);
   console.log(`  Painel: http://localhost:${server.address().port}/admin`);
   if (simulated) console.log('  Modo de teste: os pagamentos são simulados.');
-  if (PRODUCTION && !paymentsReady) console.log('  ATENÇÃO: falta MP_ACCESS_TOKEN. A loja não consegue receber pagamentos.');
+  if (PRODUCTION && !paymentsReady) console.log('  ATENÇÃO: falta PAGBANK_TOKEN. A loja não consegue receber pagamentos.');
   announceSetup();
 });
 

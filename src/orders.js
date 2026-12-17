@@ -2,7 +2,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { all, get, run, tx, settings } from './db.js';
 import { UserError, digits, validCPF, ufFromCep, regionOf } from './util.js';
-import { startPayment, fetchPayment, findPayments, paymentsReady, PRODUCTION } from './payments.js';
+import { startPayment, fetchPayment, paymentsFor, paymentsReady, PRODUCTION } from './payments.js';
 
 export const STATUS = {
   pendente: 'Aguardando pagamento', pago: 'Pagamento aprovado', enviado: 'Enviado',
@@ -164,21 +164,19 @@ export function markPaid(id, paymentId) {
   });
 }
 
-// Aplica ao pedido o que o Mercado Pago informou. Só aceita pagamento deste pedido, em reais e no valor certo.
+// Aplica ao pedido o que o PagBank informou. Só aceita pagamento deste pedido, em reais e no valor certo.
 function applyPayment(order, p) {
-  if (p.external_reference !== order.code) return;
-  if (p.status === 'approved') {
-    const cents = Math.round(Number(p.transaction_amount) * 100);
-    if (p.currency_id !== 'BRL' || !(cents >= order.total)) {
-      run('UPDATE orders SET alert = ? WHERE id = ?', `Pagamento ${p.id} com valor diferente do pedido. Confira no Mercado Pago.`, order.id);
+  if (!p.refs.includes(order.code)) return;
+  if (p.status === 'paid') {
+    if (p.currency !== 'BRL' || !(p.cents >= order.total)) {
+      run('UPDATE orders SET alert = ? WHERE id = ?', `Pagamento ${p.id} com valor diferente do pedido. Confira no PagBank.`, order.id);
       return;
     }
-    markPaid(order.id, String(p.id));
-  } else if (p.status === 'refunded' || p.status === 'charged_back') {
+    markPaid(order.id, p.id);
+  } else if (p.status === 'refunded') {
     // Só vale se for o pagamento que quitou o pedido.
-    if (order.payment_id === String(p.id) && ['pago', 'enviado', 'entregue'].includes(order.status)) {
-      run("UPDATE orders SET status = 'reembolsado', alert = ? WHERE id = ?",
-        p.status === 'charged_back' ? 'O cliente contestou a compra no cartão. Veja no Mercado Pago.' : 'Valor devolvido. Ajuste o estoque se o produto voltou.', order.id);
+    if (order.payment_id === p.id && ['pago', 'enviado', 'entregue'].includes(order.status)) {
+      run("UPDATE orders SET status = 'reembolsado', alert = ? WHERE id = ?", 'Valor devolvido. Ajuste o estoque se o produto voltou.', order.id);
     }
   }
 }
@@ -186,16 +184,18 @@ function applyPayment(order, p) {
 export async function syncOrder(order) {
   if (!paymentsReady) return;
   run('UPDATE orders SET checked = ? WHERE id = ?', Date.now(), order.id);
-  const payments = order.method === 'pix' && order.payment_id ? [await fetchPayment(order.payment_id)] : await findPayments(order.code);
-  const best = payments.find((p) => p.status === 'approved') ?? payments[0];
+  const payments = await paymentsFor(order);
+  const best = payments.find((p) => p.status === 'paid') ?? payments[0];
   if (best) applyPayment(order, best);
   return payments;
 }
 
-export async function paymentNotice(paymentId) {
-  const p = await fetchPayment(paymentId);
-  const order = p.external_reference && get('SELECT * FROM orders WHERE code = ?', p.external_reference);
-  if (order) applyPayment(order, p);
+export async function paymentNotice(pagbankOrderId) {
+  const p = await fetchPayment(pagbankOrderId);
+  for (const code of p.refs) {
+    const order = get('SELECT * FROM orders WHERE code = ?', code);
+    if (order) return applyPayment(order, p);
+  }
 }
 
 // Cancela pedidos vencidos e devolve o estoque, depois de confirmar que ninguém pagou.
@@ -204,7 +204,7 @@ export async function expireOrders() {
   for (const o of all("SELECT * FROM orders WHERE status = 'pendente' AND expires < ? LIMIT 50", Date.now() - grace)) {
     try {
       const payments = await syncOrder(o);
-      const inReview = payments?.some((p) => p.status === 'in_process' || p.status === 'authorized');
+      const inReview = payments?.some((p) => p.status === 'review');
       if (!inReview) cancelOrder(o.id);
     } catch (e) {
       console.error(`[expiração] pedido ${o.code}:`, e.message);
