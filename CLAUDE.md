@@ -66,6 +66,8 @@ e aqui fica só a referência.
 | `LEIA-ME.md` | Manual para o Ruben: painel, PagBank, publicação, backup |
 | `qa/qa-diario.mjs` | Robô de QA no site real (Playwright, só para o QA): páginas, fotos, busca, filtros, carrinho, frete, Pix sem pagar, celular |
 | `.claude/skills/qa-loja/` | Skill de QA (`/qa-loja`): teste diário com o robô e compra real semanal (o Ruben paga e reembolsa) |
+| `leve/medir.mjs`, `leve/comparar.mjs` | Medidor de peso e velocidade (celular 4G e computador) e comparação visual antes/depois, só para a skill `/leve` (Playwright) |
+| `.claude/skills/leve/` | Skill `/leve`: rotina diária que deixa o site mais leve sem mudar visual nem estrutura; metas, o que pode e o que não pode, pendências |
 | `.claude/skills/ux-loja-perfumes/` | Skill de auditoria de UX da vitrine (`/ux-loja-perfumes`): regras com fonte, problemas conhecidos, checklist por página |
 
 ## Como funciona
