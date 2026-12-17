@@ -44,7 +44,7 @@ O frete é calculado na hora pelo SuperFrete (Correios: PAC, SEDEX e Mini Envios
 
 1. Crie a conta grátis em superfrete.com. Em **Integrações**, escolha **Desenvolvedores** e clique em **Integrar** para gerar o token.
 2. Coloque o token em `SUPERFRETE_TOKEN` nas variáveis da hospedagem (ou no `.env`) e reinicie a loja. Para testar com a conta de testes, use também `SUPERFRETE_SANDBOX=1`.
-3. No painel, em Configurações > Frete, preencha o CEP de onde saem as encomendas e os dias que você leva para postar.
+3. No painel, em Configurações > Frete, preencha o CEP de onde saem as encomendas e os dias que você leva para postar. O campo "Valor a mais em cada envio" (começa em R$ 5,00) é somado ao preço do SuperFrete para cobrir embalagem e outros custos.
 
 Sem o token, sem o CEP de origem ou se o SuperFrete não responder, a loja usa a tabela fixa por região da mesma tela. A etiqueta continua sendo comprada no site do SuperFrete; o pedido no painel mostra a forma de envio que o cliente escolheu.
 

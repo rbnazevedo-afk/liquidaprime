@@ -78,7 +78,7 @@ e aqui fica só a referência.
   (Pix 30 min, cartão 60 min) ou é cancelado.
 - **Frete (desde 17/12/2026):** cotado no SuperFrete (`POST /api/v0/calculator`, `SUPERFRETE_TOKEN`, CEP de origem no painel),
   peso 1 ml = 1 g (pedido do Ruben); o cliente escolhe PAC/SEDEX/Mini Envios (`ship` no carrinho e no pedido; fica em `orders.shipping_service`).
-  Cotação guardada 30 min. Sem token/CEP ou com erro, vale a tabela fixa por região. A etiqueta é comprada à mão no SuperFrete.
+  Soma `shipping_extra` (padrão R$ 5,00, pedido do Ruben para embalagem) a cada opção. Cotação guardada 30 min. Sem token/CEP ou com erro, vale a tabela fixa por região. A etiqueta é comprada à mão no SuperFrete.
 - **Produção** (`NODE_ENV=production`): exige `BASE_URL` com https, redireciona qualquer
   outro endereço para ele e desliga o pagamento simulado.
 - **Velocidade no celular:** meta de abrir em até 2 s no 4G. O CSS da vitrine vai dentro do HTML

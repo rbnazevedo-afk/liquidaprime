@@ -21,8 +21,10 @@ export async function shippingFor(cep, subtotal, items = [], service) {
   if (!uf) return null;
   const s = settings();
   const free = s.free_shipping > 0 && subtotal >= s.free_shipping;
-  const options = await freteOptions(c, items.filter((i) => i.qty > 0), subtotal);
+  let options = await freteOptions(c, items.filter((i) => i.qty > 0), subtotal);
   if (options) {
+    // Ruben: R$ 5,00 a mais em cada envio, para embalagem e outros custos (editável no painel).
+    options = options.map((o) => ({ ...o, price: o.price + (Number(s.shipping_extra) || 0) }));
     const pick = options.find((o) => o.service === Number(service)) ?? options[0];
     return { uf, price: free ? 0 : pick.price, days: pick.days, free, service: pick.service, name: pick.name,
       options: options.map((o) => ({ ...o, price: free ? 0 : o.price })) };

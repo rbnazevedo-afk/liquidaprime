@@ -172,6 +172,7 @@ function cleanSettings(b) {
     if (c && c.length !== 8) throw new UserError('O CEP de origem precisa ter 8 números.');
     out.origin_cep = c;
   }
+  if ('shipping_extra' in b) out.shipping_extra = int(b.shipping_extra, 0, 100_000, 'Valor a mais no frete');
   if ('handling_days' in b) out.handling_days = int(b.handling_days, 0, 30, 'Dias para postar');
   if ('free_shipping' in b) out.free_shipping = int(b.free_shipping, 0, 100_000_000, 'Frete grátis');
   if ('shipping' in b) {
