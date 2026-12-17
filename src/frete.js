@@ -23,7 +23,7 @@ export function gramsOf(label) {
   return m ? Math.max(1, Math.ceil(Number(m[1].replace(',', '.')))) : DEFAULT_GRAMS;
 }
 
-// Decants (até 10 ml) vão em envelope; frascos, em caixa.
+// Itens pequenos (até 10 ml, como amostras) vão em envelope; frascos, em caixa.
 function packageFor(items) {
   const grams = items.reduce((n, i) => n + gramsOf(i.label) * i.qty, 0);
   const small = items.every((i) => gramsOf(i.label) <= 10);

@@ -1,6 +1,6 @@
 # LiquidaPrime: regras e guia do projeto
 
-Perfumaria online (desde 17/12/2026 só perfumes: árabes, importados, nicho, decants, body splash). O dono do projeto, Ruben, escreve em português
+Perfumaria online (desde 17/12/2026 só perfumes: árabes, importados, nicho, body splash e hidratantes; decants saíram em 17/12 a pedido do Ruben). O dono do projeto, Ruben, escreve em português
 e não é programador: responda em português simples, sem jargão.
 
 Este arquivo fica curto (no máximo 200 linhas). Detalhe longo vai em outro arquivo,
@@ -71,7 +71,8 @@ e aqui fica só a referência.
   Formato da API seguido pela documentação do PagBank; ainda falta conferir no sandbox (Pix em `charges[].payment_method`, QR em `qr_code.text`).
 - **Catálogo:** na 1ª vez que a loja liga (inclusive em produção), `db.js` apaga exemplos de roupas/tênis
   e carrega `catalogo.js` uma vez só (marca `catalogo_perfumaria` nas configurações). Depois, tudo se edita no painel.
-  Estoque inicial: 10 em cada tamanho (frascos e decants), definido pelo Ruben em 17/12; depois se ajusta no painel.
+  Estoque inicial: 10 em cada tamanho, definido pelo Ruben em 17/12; depois se ajusta no painel.
+  Decants: a loja não vende mais. A migração `sem_decants` (uma vez só) desativa os decants já cadastrados e esconde a categoria.
 - **Perfumes:** cada produto tem gênero (Unissex aparece em masculinos e femininos), famílias olfativas
   (texto com vírgulas) e notas (JSON topo/coração/fundo). Cada tamanho pode ter preço próprio (`variants.price`);
   com todos os tamanhos com preço, o preço do produto acompanha o mais barato ("a partir de").

@@ -118,7 +118,7 @@ function notify(o, token = TOKEN) {
 const orderBy = async (url) => (await live.call('/api/admin/pedidos')).data.find((o) => o.link === url);
 
 test('páginas públicas abrem e o nome do produto é escapado', async () => {
-  for (const p of ['/', '/ofertas', '/c/perfumes-arabes', '/c/decants', '/busca?q=baunilha', '/mais-vendidos', '/masculinos', '/femininos', '/marcas', '/familias', '/marca/lattafa', '/familia/amadeirado', '/catalogo/asad.webp', '/carrinho', '/checkout', '/favoritos', '/rastrear', '/sobre', '/privacidade', '/termos', '/trocas-e-devolucoes', '/entrega-e-pagamento', '/sitemap.xml', '/robots.txt', '/admin', '/loja.css', '/exemplo/tenis-c8102e.svg']) {
+  for (const p of ['/', '/ofertas', '/c/perfumes-arabes', '/busca?q=baunilha', '/mais-vendidos', '/masculinos', '/femininos', '/marcas', '/familias', '/marca/lattafa', '/familia/amadeirado', '/catalogo/asad.webp', '/carrinho', '/checkout', '/favoritos', '/rastrear', '/sobre', '/privacidade', '/termos', '/trocas-e-devolucoes', '/entrega-e-pagamento', '/sitemap.xml', '/robots.txt', '/admin', '/loja.css', '/exemplo/tenis-c8102e.svg']) {
     assert.equal((await demo.call(p)).status, 200, p);
   }
   assert.equal((await demo.call('/nao-existe')).status, 404);
@@ -162,8 +162,9 @@ test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tam
   assert.ok(fem.includes('Good Girl') && fem.includes('Hacivat') && !fem.includes('Cool Water'), 'femininos inclui unissex e não masculinos');
   const gourmand = (await demo.call('/familia/gourmand')).data;
   assert.ok(gourmand.includes('Yara') && !gourmand.includes('Nautica Voyage'));
-  const decants = (await demo.call('/c/decants')).data;
-  assert.match(decants, /A partir de/);
+  assert.equal((await demo.call('/c/decants')).status, 404, 'a loja não vende decants');
+  assert.ok(!products.some((p) => /decant/i.test(p.name)));
+  assert.match((await demo.call('/c/importados')).data, /A partir de/);
 
   // Painel: preço por tamanho, família, gênero e notas.
   const saved = await demo.call('/api/admin/produtos', 'POST', { name: 'Perfume Teste', brand: 'Marca Teste', category_id: full.category_id, price: 10000, active: true, images: [], gender: 'Feminino',
@@ -399,10 +400,11 @@ test('editar produto não apaga venda feita durante a edição', async () => {
   assert.equal(await stock(), was + 9);
 });
 
-test('textos legais trazem desistência, reembolso, decants e dados da empresa', async () => {
+test('textos legais trazem desistência, reembolso e dados da empresa', async () => {
   const text = async (path) => String((await live.call(path)).data);
   const trocas = await text('/trocas-e-devolucoes');
-  for (const t of ['7 dias corridos', 'frete de volta', 'Decants', 'estorno ao PagBank', 'confira o lacre']) assert.ok(trocas.includes(t), t);
+  for (const t of ['7 dias corridos', 'frete de volta', 'estorno ao PagBank', 'confira o lacre']) assert.ok(trocas.includes(t), t);
+  assert.ok(!trocas.includes('Decants'));
   const priv = await text('/privacidade');
   for (const t of ['responsável pelos dados', 'Railway', 'primeiro nome', '15 dias', 'ANPD']) assert.ok(priv.includes(t), t);
   const termos = await text('/termos');
@@ -469,7 +471,9 @@ test('frete pelo SuperFrete: peso em ml, PAC/SEDEX/Mini Envios à escolha e tabe
     const { products } = (await shop.call('/api/admin/produtos')).data;
     const variantsOf = async (name) => (await shop.call(`/api/admin/produtos/${products.find((p) => p.name === name).id}`)).data.variants;
     const [asad] = await variantsOf('Asad Eau de Parfum');
-    const decant5 = (await variantsOf('Decant Asad')).find((v) => v.label === '5 ml');
+    // Item pequeno (5 ml), cadastrado só para o teste do envelope.
+    const small = await shop.call('/api/admin/produtos', 'POST', { name: 'Miniatura Teste', category_id: products[0].category_id, price: 3490, active: true, images: [], variants: [{ label: '5 ml', stock: 10 }] });
+    const decant5 = (await shop.call(`/api/admin/produtos/${small.data.id}`)).data.variants[0];
     const cart = (items, ship) => shop.call('/api/carrinho', 'POST', { items, cep: customer.cep, ship, method: 'pix' });
 
     // Sem CEP de origem, ainda vale a tabela fixa (SP: R$ 19,90).
