@@ -323,6 +323,30 @@ test('falha do PagBank não deixa estoque preso', async () => {
   assert.equal(await stock(), before);
 });
 
+test('arquivo de homologação: Pix e cartão no sandbox, sem mostrar o token', async () => {
+  assert.equal((await live.call('/api/admin/homologacao')).status, 400, 'sem token de sandbox o botão não funciona');
+  const SANDBOX = 'sandbox-token-secreto-123';
+  const shop = await startShop({ PAGBANK_TOKEN: TOKEN, PAGBANK_API_URL: 'http://127.0.0.1:9', PAGBANK_SANDBOX_TOKEN: SANDBOX, PAGBANK_SANDBOX_API_URL: pb.url, BASE_URL: 'https://loja.example' });
+  await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD });
+  assert.equal((await shop.call('/api/admin/resumo')).data.homolog_ready, true);
+  const before = pb.bodies.length;
+  const r = await shop.call('/api/admin/homologacao');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-disposition'), /homologacao-pagbank-.*\.json/);
+  assert.ok(!r.raw.toString().includes(SANDBOX), 'o token nunca vai no arquivo');
+  assert.equal(pb.auth.at(-1), `Bearer ${SANDBOX}`);
+  const log = r.data;
+  assert.equal(log.ambiente, 'sandbox');
+  assert.deepEqual(log.chamadas.map((c) => `${c.request.method} ${new URL(c.request.url).pathname.replace(/_\d+$/, '_x')}`),
+    ['POST /orders', 'GET /orders/ORDE_x', 'POST /checkouts', 'GET /checkouts/CHEC_x']);
+  assert.ok(log.chamadas.every((c) => c.request.headers.Authorization === 'Bearer ***' && c.response.status < 300));
+  assert.equal(log.chamadas[0].request.body.charges[0].payment_method.type, 'PIX');
+  assert.equal(log.chamadas[0].request.body.notification_urls[0], 'https://loja.example/webhooks/pagbank');
+  assert.equal(pb.bodies.length, before + 2);
+  shop.logout();
+  assert.equal((await shop.call('/api/admin/homologacao')).status, 401);
+});
+
 test('simulação de pagamento não existe com o PagBank ligado', async () => {
   const token = 'a'.repeat(32);
   assert.equal((await live.call(`/api/pedido/${token}/simular`, 'POST', {})).status, 403);
