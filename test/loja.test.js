@@ -306,6 +306,8 @@ test('falha do PagBank não deixa estoque preso', async () => {
   const r = await buy();
   pb.down = false;
   assert.equal(r.status, 502);
+  assert.match(r.data.error, /WhatsApp/);
+  for (const page of ['/checkout', '/carrinho']) assert.match((await live.call(page)).data, /data-wa-btn hidden href="https:\/\/wa.me\/5511959460333/);
   assert.equal(await stock(), before);
 });
 

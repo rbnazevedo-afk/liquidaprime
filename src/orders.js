@@ -144,7 +144,7 @@ export async function createOrder(body) {
     cancelOrder(order.id);
     if (e instanceof UserError) throw e;
     console.error(`[pagamento] pedido ${order.code}:`, e.message);
-    throw new UserError('Não conseguimos iniciar o pagamento agora. Nada foi cobrado. Tente de novo em instantes.', 502);
+    throw new UserError('Não conseguimos iniciar o pagamento agora. Nada foi cobrado. Chame a gente no WhatsApp que finalizamos sua compra por lá.', 502);
   }
   return order;
 }

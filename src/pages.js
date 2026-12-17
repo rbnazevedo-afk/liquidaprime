@@ -335,7 +335,10 @@ ${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`
 }
 
 // ---------- Carrinho, finalização e favoritos ----------
-export const cartPage = () => layout({ title: 'Carrinho', path: '/carrinho', noindex: true, body: html`<div class="wrap cart" data-cart><h1>Carrinho</h1><div data-cart-body><p class="loading">Carregando seu carrinho</p></div></div>` });
+// Botão escondido: o navegador mostra quando a compra dá erro, para o cliente terminar pelo WhatsApp.
+const waHelp = () => settings().whatsapp && html`<a class="btn wa" data-wa-btn hidden href="${waLink('Olá! Tentei comprar pelo site e deu erro.')}" target="_blank" rel="noopener">${icon('whatsapp')} Finalizar pelo WhatsApp</a>`;
+
+export const cartPage = () => layout({ title: 'Carrinho', path: '/carrinho', noindex: true, body: html`<div class="wrap cart" data-cart><h1>Carrinho</h1>${waHelp()}<div data-cart-body><p class="loading">Carregando seu carrinho</p></div></div>` });
 
 export function checkoutPage() {
   const s = settings();
@@ -364,7 +367,7 @@ export function checkoutPage() {
     </div></section>
   </div>
   <aside class="sum"><h2>Resumo</h2><div data-sum></div>
-    <p class="form-err" role="alert"></p><button class="btn gold" type="submit">Pagar com Pix</button>
+    <p class="form-err" role="alert"></p>${waHelp()}<button class="btn gold" type="submit">Pagar com Pix</button>
     <p class="fine">Ao continuar, você aceita os <a href="/termos">termos de uso</a> e a <a href="/privacidade">política de privacidade</a>.</p></aside>
 </form></div>` });
 }
