@@ -9,7 +9,7 @@ Lista do Ruben, olhando o site no ar. "Código" diz o que foi conferido no repos
 
 | # | Problema | Código (17/12) | Regra |
 |---|---|---|---|
-| 1 | Produto "Teste 2" (R$ 2,00) e marca "Teste" publicados | São dados de produção (painel), não código. Resolver no painel, com ok do Ruben: desativar, não apagar | — |
+| 1 | Produto "Teste 2" (R$ 2,00) e marca "Teste" publicados | Dados de produção (painel). Decisão: fica no ar para a compra de teste do PagBank (ver respostas abaixo) | — |
 | 2 | Home com 25 cards e só 17 produtos únicos | `home()` monta pódio + "Mais ofertas" + "Mais vendidos" + uma prateleira por categoria, sem evitar repetição | H4 |
 | 3 | Pódio ocupa toda a primeira tela no celular | `.hero` com `.podium` de 3 produtos vem antes de tudo | H1, H2 |
 | 4 | Menu com 10 itens, cortado no celular | `layout()` junta Ofertas, Mais vendidos, cada categoria, Masculinos, Femininos, Famílias olfativas, Marcas | N1, N2 |
@@ -18,7 +18,6 @@ Lista do Ruben, olhando o site no ar. "Código" diz o que foi conferido no repos
 | 7 | WhatsApp flutuante cobre nome de produto e favorito | `.wa-float` fixo no canto inferior direito; só some com a barra de compra ou o painel de filtros abertos | R5 |
 
 Achados extras na leitura do código (17/12, ainda não conferidos no site no ar):
-- Card mostra famílias olfativas acima da marca (fora da lista da regra C1).
 - Busca procura palavra por palavra com `LIKE` (`listProducts()`): não tolera erro de digitação
   (B3). Já procura em nome, marca, categoria, gênero, família, notas e descrição (`searchText()`).
 - Busca sem resultado oferece só o WhatsApp; faltam categorias ou produtos populares (B5).
@@ -55,6 +54,17 @@ Achados extras na leitura do código (17/12, ainda não conferidos no site no ar
 - WhatsApp não é automático: só botão wa.me.
 - Unissex aparece em masculinos e femininos.
 - Textos da loja em português do Brasil, no tom que já existe.
+
+## Respostas do Ruben (17/12/2026)
+
+- **Parcela no card:** enquanto não houver parcela sem juros configurada, o card mostra só a
+  linha do preço no Pix (sem "até 12x").
+- **Menu com 6 itens:** Masculinos, Femininos, Árabes, Nicho, Marcas e Ofertas. Famílias
+  olfativas e body splash vão para a home e para os filtros.
+- **Família olfativa no card:** FICA. É exceção à regra C1. Estrelas só aparecem quando houver
+  avaliação real.
+- **Produto "Teste" (R$ 2) e marca "Teste":** NÃO desativar. O Ruben vai usá-lo na compra de
+  teste quando o PagBank estiver ligado. Não sugerir de novo; ignorar na auditoria até ele avisar.
 
 ## Histórico das rodadas
 

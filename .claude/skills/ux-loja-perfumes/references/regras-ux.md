@@ -97,15 +97,16 @@ posição da rolagem quase sempre" na mesma sessão
 
 ## C. Card do produto
 
-**C1. Só o essencial.** Critério: o card tem apenas imagem, marca, nome, ml, preço principal,
-uma linha de Pix ou parcela com valor real, e desconto se houver. Nada de família olfativa,
-selos extras ou texto de descrição. Fonte: decisão do Ruben. Observação: a Baymard lista
+**C1. Só o essencial.** Critério: o card tem apenas imagem, família olfativa (exceção pedida pelo
+Ruben em 17/12), marca, nome, ml, preço principal, uma linha de Pix ou parcela com valor real, e
+desconto se houver. Nada de selos extras ou texto de descrição. Fonte: decisão do Ruben. Observação: a Baymard lista
 avaliação média com número de avaliações entre os 5 atributos essenciais
 ([Baymard, informação na lista](https://baymard.com/blog/product-listing-information)); a loja
 ainda não tem avaliações, então as estrelas só aparecem quando houver avaliação real.
 
 **C2. Parcela com valor.** Critério: nada de "até 12x" sem o valor da parcela; ou mostra
-"Nx de R$ Y" verdadeiro, ou mostra só a linha do Pix. Fonte: decisão do Ruben.
+"Nx de R$ Y" verdadeiro, ou mostra só a linha do Pix. Enquanto não houver parcela sem juros
+configurada, só a linha do Pix (decisão do Ruben, 17/12). Fonte: decisão do Ruben.
 
 **C3. Grade alinhada.** Critério: na mesma linha da grade, imagens, nomes e preços começam na
 mesma altura (nome com no máximo 2 linhas no celular). Fonte: decisão do Ruben; apoio: Baymard
