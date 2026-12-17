@@ -448,18 +448,18 @@ test('frete pelo SuperFrete: peso em ml, PAC/SEDEX/Mini Envios à escolha e tabe
     assert.equal(sf.headers.at(-1).authorization, 'Bearer sf-token-de-teste');
     assert.match(sf.headers.at(-1)['user-agent'], /^LiquidaPrime/);
     assert.deepEqual(q.shipping.options.map((o) => o.name), ['Mini Envios', 'PAC', 'SEDEX']);
-    assert.equal(q.shipping.price, 1250);
+    assert.equal(q.shipping.price, 1250 + 500, 'cotação + R$ 5,00 de embalagem');
     assert.equal(q.shipping.days, 8, 'prazo dos Correios + 1 dia para postar');
-    assert.equal(q.total, q.subtotal - q.pixValue + 1250);
+    assert.equal(q.total, q.subtotal - q.pixValue + 1750);
 
     // 4 frascos = 400 g: Mini Envios sai da lista; SEDEX escolhido vale no pedido.
     q = (await cart([{ v: asad.id, q: 4 }], 2)).data;
     assert.deepEqual(q.shipping.options.map((o) => o.name), ['PAC', 'SEDEX']);
-    assert.equal(q.shipping.price, 3900);
+    assert.equal(q.shipping.price, 3900 + 500);
     const r = await shop.call('/api/pedidos', 'POST', { ...customer, method: 'pix', items: [{ v: asad.id, q: 4 }], ship: 2, expected_total: q.total });
     assert.equal(r.status, 200, JSON.stringify(r.data));
     const order = (await shop.call('/api/admin/pedidos')).data.find((o) => o.link === r.data.url);
-    assert.equal(order.shipping, 3900);
+    assert.equal(order.shipping, 4400);
     assert.equal(order.shipping_service, 'SEDEX');
     assert.match((await shop.call(r.data.url)).data, /Frete \(SEDEX\)/);
 
