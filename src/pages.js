@@ -6,6 +6,7 @@ import { STATUS, itemsOf } from './orders.js';
 import { BASE_URL, simulated, PRODUCTION } from './payments.js';
 import { asset, STORE_CSS, FONTS } from './assets.js';
 import { freteReady } from './frete.js';
+import { emailReady } from './email.js';
 
 const I = {
   trophy: '<path d="M7 3h10v2h4v3a5 5 0 0 1-4.600 5A5.500 5.500 0 0 1 13.500 15.300V18H17v3H7v-3h3.500v-2.700A5.500 5.500 0 0 1 7.600 13 5 5 0 0 1 3 8V5h4V3Zm0 4H5v1a3 3 0 0 0 2 2.800V7Zm12 0h-2v3.800A3 3 0 0 0 19 8V7Z" fill="currentColor"/>',
@@ -395,14 +396,14 @@ ${o.status === 'pendente' && html`<section class="paybox">
     : o.method === 'pix' ? html`<h2>Pague ${brl(o.total)} com Pix</h2><div class="pix">${o.pix_image && html`<img src="data:image/png;base64,${o.pix_image}" alt="QR Code do Pix" width="220" height="220">`}<div><p>Abra o aplicativo do seu banco, escolha Pix e leia o QR Code ou cole o código.</p><textarea readonly rows="4" aria-label="Código Pix">${o.pix_code}</textarea><button class="btn gold" data-copy>Copiar código Pix</button><p>Vale até ${date(o.expires)}. Esta página atualiza sozinha quando o pagamento cair.</p></div></div>`
       : html`<h2>Pague ${brl(o.total)} com cartão</h2><p>Você vai para o site do PagBank. O link vale até ${date(o.expires)}.</p><a class="btn gold" href="${o.payment_url}">Pagar no PagBank</a>`}
 </section>`}
-${o.status === 'pago' && html`<section><h2>Próximo passo</h2><p>A loja vai separar e enviar seu pedido. O prazo é de até ${o.shipping_days} dias úteis depois da aprovação.</p></section>`}
+${o.status === 'pago' && html`<section><h2>Próximo passo</h2><p>A loja vai separar e enviar seu pedido. O prazo é de até ${o.shipping_days} dias úteis depois da aprovação.${emailReady && ` Mandamos a confirmação para ${o.email}.`}</p></section>`}
 ${o.status === 'cancelado' && html`<section><h2>O que aconteceu</h2><p>O pagamento não foi confirmado no prazo. Se você pagou, fale com a loja e informe o número do pedido.</p><a class="btn dark" href="/">Voltar às compras</a></section>`}
 ${o.tracking && html`<section><h2>Rastreamento</h2><p class="track-code">${o.tracking}</p></section>`}
 <section><h2>Itens</h2><ul class="lines">${items.map((i) => html`<li><img src="${i.image || '/icone.svg'}" alt="" width="72" height="72"><div><b>${i.name}</b><span>${i.label}, ${i.qty} ${i.qty === 1 ? 'unidade' : 'unidades'}</span>
 ${o.status === 'entregue' && (reviewed.has(i.product_id) ? html`<span>Avaliação enviada. Obrigado!</span>` : html`<form class="rate" data-rate="${i.product_id}"><label>Nota<select name="rating">${[5, 4, 3, 2, 1].map((n) => html`<option value="${n}">${'★'.repeat(n)}</option>`)}</select></label><label>O que achou?<textarea name="text" maxlength="600" rows="2"></textarea></label><button class="btn line">Enviar avaliação</button></form>`)}</div><strong>${brl(i.price * i.qty)}</strong></li>`)}</ul></section>
 </div><aside class="sum"><h2>Valores</h2><dl><div><dt>Produtos</dt><dd>${brl(o.subtotal)}</dd></div>${o.discount > 0 && html`<div><dt>Desconto</dt><dd>-${brl(o.discount)}</dd></div>`}<div><dt>Frete${o.shipping_service && ` (${o.shipping_service})`}</dt><dd>${o.shipping ? brl(o.shipping) : 'Grátis'}</dd></div><div class="tot"><dt>Total</dt><dd>${brl(o.total)}</dd></div></dl>
 <h2>Entrega</h2><p>${o.name}<br>${a.street}, ${a.number}${a.complement && `, ${a.complement}`}<br>${a.district}, ${a.city}, ${a.uf}<br>CEP ${a.cep.replace(/(\d{5})/, '$1-')}</p>
-${settings().whatsapp && html`<a class="btn line" href="${waLink(`Olá! Preciso de ajuda com o pedido ${o.code}.`)}" target="_blank" rel="noopener">${icon('whatsapp')} Ajuda com este pedido</a>`}</aside></div></div>` });
+${settings().whatsapp && html`<a class="btn line" href="${waLink(`Olá! Sou ${o.name.split(' ')[0]} e tenho uma dúvida sobre o pedido ${o.code}.`)}" target="_blank" rel="noopener">${icon('whatsapp')} Falar no WhatsApp</a>`}</aside></div></div>` });
 }
 
 // ---------- Textos institucionais ----------
@@ -427,7 +428,7 @@ export function infoPage(slug) {
       <h2>Cartão</h2><p>O pagamento acontece no site do PagBank${s.installments_max > 1 && `, em até ${s.installments_max}x no crédito`}. O valor das parcelas e os juros, se houver, aparecem lá antes de você confirmar. A loja não recebe os dados do seu cartão.</p>`],
     'privacidade': ['Política de privacidade', html`<h2>Quem cuida dos seus dados</h2><p>${seller} é a responsável pelos dados tratados neste site. Fale sobre privacidade pelo ${contact}.</p>
       <h2>O que coletamos e por quê</h2><ul><li>Nome, e-mail, celular, CPF e endereço, que você informa ao fechar o pedido: para cobrar, entregar, emitir nota e atender você.</li><li>Dados do pedido e do pagamento: para cumprir obrigações fiscais e para prevenir fraudes.</li><li>Não recebemos nem guardamos os dados do seu cartão. Eles são digitados no site do PagBank.</li></ul>
-      <h2>Com quem compartilhamos</h2><ul><li>PagBank, que processa o pagamento.</li><li>SuperFrete, que recebe o CEP de entrega e o peso do pacote para calcular o frete, e os Correios ou a transportadora, que fazem a entrega.</li><li>ViaCEP, que recebe só o CEP para preencher o endereço.</li><li>Se você nos chamar no WhatsApp, a conversa passa pelo aplicativo da Meta.</li></ul><p>Não vendemos seus dados.</p>
+      <h2>Com quem compartilhamos</h2><ul><li>PagBank, que processa o pagamento.</li><li>SuperFrete, que recebe o CEP de entrega e o peso do pacote para calcular o frete, e os Correios ou a transportadora, que fazem a entrega.</li><li>ViaCEP, que recebe só o CEP para preencher o endereço.</li><li>Brevo, que envia os e-mails de confirmação e de envio do pedido (recebe seu nome, e-mail e os dados do pedido).</li><li>Se você nos chamar no WhatsApp, a conversa passa pelo aplicativo da Meta.</li></ul><p>Não vendemos seus dados.</p>
       <h2>Onde ficam guardados</h2><p>Em servidor contratado da Railway, que pode ficar fora do Brasil, com acesso protegido por senha e conexão segura (https).</p>
       <h2>Avaliações</h2><p>Se você avaliar um produto, a nota, o texto e o seu primeiro nome aparecem na página do produto.</p>
       <h2>O que fica no seu aparelho</h2><p>Carrinho, favoritos e produtos vistos ficam guardados no seu navegador. O site não usa cookies de publicidade nem de rastreamento.</p>

@@ -7,6 +7,7 @@ import { UserError, rateLimit, digits, normalize } from './util.js';
 import { STATUS, itemsOf, cancelOrder, markPaid, syncOrder } from './orders.js';
 import { paymentsReady, PRODUCTION, BASE_URL } from './payments.js';
 import { freteReady, freteToken } from './frete.js';
+import { notifyOrder, emailReady } from './email.js';
 
 const COOKIE = 'lp_admin';
 const SESSION_MS = 7 * 86_400_000;
@@ -201,6 +202,7 @@ function overview() {
       { ok: Boolean(s.cnpj && s.legal_name && s.address && s.email), text: 'Informar razão social, CNPJ, endereço e e-mail', help: 'A lei do comércio eletrônico exige esses dados no site.', tab: 'config' },
       { ok: freteReady(), text: 'Ligar o frete do SuperFrete', help: 'Coloque SUPERFRETE_TOKEN na hospedagem e o CEP de onde saem as encomendas em Configurações, Frete.', tab: 'config' },
       { ok: Boolean(s.shipping_reviewed), text: 'Conferir a tabela fixa de frete por região', help: 'Ela só é usada se o SuperFrete não responder.', tab: 'config' },
+      { ok: emailReady, text: 'Ligar o e-mail automático de pedidos', help: 'Coloque BREVO_API_KEY na hospedagem (conta grátis no Brevo, com o domínio da loja autenticado). O passo a passo está no LEIA-ME.' },
       { ok: BASE_URL.startsWith('https://') && PRODUCTION, text: 'Publicar em um endereço próprio com https', help: 'Preencha BASE_URL e NODE_ENV=production na hospedagem.' },
     ],
   };
@@ -331,7 +333,7 @@ export const adminRoutes = [
     const o = orderOr404(params[0]);
     const need = (...st) => { if (!st.includes(o.status)) throw new UserError(`Este pedido está como "${STATUS[o.status]}". Atualize a página.`, 409); };
     switch (params[1]) {
-      case 'enviar': need('pago', 'enviado'); run("UPDATE orders SET status = 'enviado', tracking = ? WHERE id = ?", str(body.tracking, 200), o.id); break;
+      case 'enviar': need('pago', 'enviado'); run("UPDATE orders SET status = 'enviado', tracking = ? WHERE id = ?", str(body.tracking, 200), o.id); notifyOrder(o.id, 'enviado'); break;
       case 'entregar': need('enviado'); run("UPDATE orders SET status = 'entregue' WHERE id = ?", o.id); break;
       case 'cancelar': need('pendente'); cancelOrder(o.id); break;
       case 'aprovar': need('pendente', 'cancelado'); markPaid(o.id); break;

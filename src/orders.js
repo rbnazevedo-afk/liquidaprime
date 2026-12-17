@@ -4,6 +4,7 @@ import { all, get, run, tx, settings } from './db.js';
 import { UserError, digits, validCPF, ufFromCep, regionOf } from './util.js';
 import { startPayment, fetchPayment, paymentsFor, paymentsReady, PRODUCTION } from './payments.js';
 import { freteOptions } from './frete.js';
+import { notifyOrder } from './email.js';
 
 export const STATUS = {
   pendente: 'Aguardando pagamento', pago: 'Pagamento aprovado', enviado: 'Enviado',
@@ -167,9 +168,9 @@ export function cancelOrder(id) {
 }
 
 export function markPaid(id, paymentId) {
-  tx(() => {
+  const changed = tx(() => {
     const o = get('SELECT * FROM orders WHERE id = ?', id);
-    if (o.status !== 'pendente' && o.status !== 'cancelado') return;
+    if (o.status !== 'pendente' && o.status !== 'cancelado') return false;
     let alert = '';
     if (!o.stock_held) {
       // Pagamento chegou depois do cancelamento: tenta reservar de novo e avisa a loja.
@@ -181,7 +182,10 @@ export function markPaid(id, paymentId) {
     }
     run("UPDATE orders SET status = 'pago', paid_at = ?, payment_id = COALESCE(?, payment_id), alert = ? WHERE id = ?", Date.now(), paymentId ?? null, alert, id);
     for (const i of itemsOf(id)) run('UPDATE products SET sold = sold + ? WHERE id = ?', i.qty, i.product_id);
+    return true;
   });
+  // E-mail de confirmação para o cliente (e cópia para a loja), sem segurar a resposta.
+  if (changed) notifyOrder(id, 'pago');
 }
 
 // Aplica ao pedido o que o PagBank informou. Só aceita pagamento deste pedido, em reais e no valor certo.

@@ -48,6 +48,16 @@ O frete é calculado na hora pelo SuperFrete (Correios: PAC, SEDEX e Mini Envios
 
 Sem o token, sem o CEP de origem ou se o SuperFrete não responder, a loja usa a tabela fixa por região da mesma tela. A etiqueta continua sendo comprada no site do SuperFrete; o pedido no painel mostra a forma de envio que o cliente escolheu.
 
+## Ligar o e-mail automático de pedidos
+
+A loja manda e-mail ao cliente quando o pagamento é aprovado (com itens, total, endereço, link do pedido e botão do WhatsApp) e quando você marca o pedido como enviado (com o código de rastreio). Se o e-mail da loja estiver preenchido em Configurações, você recebe uma cópia de cada pedido pago. O envio é pelo Brevo, grátis até 300 e-mails por dia.
+
+1. Crie a conta grátis em brevo.com.
+2. Em **Remetentes, domínios e IPs dedicados > Domínios**, adicione `liquidaprime.com.br` e copie os registros que o Brevo mostrar para o DNS da Cloudflare (todos como "DNS only"). Espere o Brevo marcar o domínio como autenticado.
+3. Em **SMTP e API > Chaves de API**, gere uma chave e coloque em `BREVO_API_KEY` nas variáveis da hospedagem (ou no `.env`). O remetente padrão é `pedidos@liquidaprime.com.br`; para trocar, use `EMAIL_FROM`.
+
+Sem a chave, a loja funciona normalmente, só não manda e-mail. Se o Brevo falhar num pedido, aparece um alerta no pedido no painel para você avisar o cliente pelo WhatsApp.
+
 ## Publicar na internet
 
 A loja está preparada para a Railway, com o domínio `liquidaprime.com.br`. O `Dockerfile` define a versão do Node e só deixa a loja iniciar com um disco permanente em `/data`.
@@ -60,6 +70,7 @@ Variáveis do serviço:
 | `TRUST_PROXY` | `x-real-ip` |
 | `PAGBANK_TOKEN` | do PagBank, digitado no painel da Railway |
 | `SUPERFRETE_TOKEN` | do SuperFrete, digitado no painel da Railway |
+| `BREVO_API_KEY` | do Brevo, digitado no painel da Railway (e-mail dos pedidos) |
 
 - A loja já vem com 27 produtos cadastrados (fotos, notas, preços por tamanho), também na versão publicada. O estoque começa com 10 unidades em cada tamanho (frascos e decants), como o Ruben pediu em 17/12: ajuste no painel quando vender ou receber mercadoria. Desconto no Pix começa em 10% (painel, Configurações).
 - Todo outro endereço, como o `www`, leva para o de `BASE_URL`.
@@ -74,7 +85,7 @@ Pare a loja e copie a pasta `data` inteira, ou a pasta de `DATA_DIR`. Ela guarda
 
 ## Limites desta versão
 
-- A loja não envia e-mail. O cliente acompanha pela página do pedido, e o painel abre o WhatsApp com a mensagem pronta.
+- A loja manda só os e-mails de pagamento aprovado e de envio. O WhatsApp não é automático: a página do pedido e o e-mail têm o botão "Falar no WhatsApp" com o número do pedido escrito, e a conversa segue no seu WhatsApp Business.
 - O frete é cotado no SuperFrete, mas a etiqueta é comprada à mão no site dele.
 - O reembolso é feito no PagBank. O pedido muda para "Reembolsado" quando o aviso chega.
 - A nota fiscal é emitida fora da loja.
