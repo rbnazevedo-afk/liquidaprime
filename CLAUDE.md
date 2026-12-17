@@ -81,6 +81,7 @@ e aqui fica só a referência.
 - **Velocidade no celular:** meta de abrir em até 2 s no 4G. O CSS da vitrine vai dentro do HTML
   (liberado na CSP por hash, calculado sozinho), fontes são da própria loja (sem Google Fonts),
   texto sai comprimido (brotli/gzip) e JS/CSS têm `?v=` para cache de um ano. Ao mudar `public/`, reinicie a loja.
+- **Textos legais** (trocas, privacidade, termos): em `infoPage` de `src/pages.js`, puxam razão social, CNPJ, endereço e e-mail das configurações. Ao mudar, atualize `LEGAL_UPDATED`. Pontos em aberto (decants na Anvisa, importados, fotos das marcas): ver com contador ou advogado.
 - **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck).
 - Limites atuais (sem e-mail, sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.
 

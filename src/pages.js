@@ -405,27 +405,44 @@ ${settings().whatsapp && html`<a class="btn line" href="${waLink(`Olá! Preciso 
 }
 
 // ---------- Textos institucionais ----------
+const LEGAL_UPDATED = '17/12/2026'; // mude ao alterar termos, privacidade ou trocas
 export function infoPage(slug) {
   const s = settings();
   const contact = html`<a href="${waLink('Olá! Preciso de ajuda.')}" target="_blank" rel="noopener">WhatsApp</a>${s.email && html` ou <a href="mailto:${s.email}">${s.email}</a>`}`;
+  const seller = html`${s.legal_name || s.store_name}${s.cnpj && `, CNPJ ${s.cnpj}`}`;
   const names = { sp: 'São Paulo', sudeste: 'Rio de Janeiro, Minas Gerais e Espírito Santo', sul: 'Sul', centro: 'Centro-Oeste', nordeste: 'Nordeste', norte: 'Norte' };
   const P = {
     'sobre': ['Quem somos', html`<p>${s.about}</p><p>Fale com a gente por ${contact}.</p>${socialButtons('dark')}`],
-    'trocas-e-devolucoes': ['Trocas e devoluções', html`<h2>Desistência em 7 dias</h2><p>Você pode desistir da compra em até 7 dias corridos depois de receber, sem explicar o motivo. Devolvemos tudo o que você pagou, inclusive o frete. É um direito garantido pelo artigo 49 do Código de Defesa do Consumidor.</p>
-      <h2>Produto com defeito</h2><p>Avise em até 30 dias para produtos não duráveis, como perfumes, body splash e decants, ou 90 dias para produtos duráveis. O prazo conta da entrega ou, se o defeito não era visível, do dia em que apareceu.</p>
-      <h2>Como pedir</h2><p>Chame no ${contact} com o número do pedido. A loja explica como enviar o produto de volta. O valor volta pelo mesmo meio de pagamento.</p>`],
+    'trocas-e-devolucoes': ['Trocas e devoluções', html`<h2>Desistência em 7 dias</h2><p>Você pode desistir da compra em até 7 dias corridos, contados do dia em que recebe o pedido, sem precisar explicar o motivo. É um direito garantido pelo artigo 49 do Código de Defesa do Consumidor. A loja paga o frete de volta e devolve tudo o que você pagou, inclusive o frete de entrega.</p>
+      <h2>Como o produto deve voltar</h2><p>Perfume é um produto de uso pessoal. Por isso, pedimos que ele volte como chegou: sem uso, na caixa original e, nos frascos lacrados, com o plástico de fábrica. Ao receber, confira o lacre antes de abrir. Se ele chegar rompido, não abra e fale com a gente.</p>
+      <h2>Decants</h2><p>O decant é uma parte do perfume original, transferida pela loja para um frasco menor. Ele não tem caixa nem lacre do fabricante, e vale o mesmo direito de desistência.</p>
+      <h2>Chegou quebrado, vazando ou diferente do pedido</h2><p>Avise o quanto antes, de preferência com fotos. Você escolhe entre receber outro igual, trocar por outro produto ou receber o dinheiro de volta, sem custo de frete.</p>
+      <h2>Defeito</h2><p>Para perfumes, body splash e decants, avise em até 30 dias. O prazo conta da entrega ou, se o problema não era visível, do dia em que apareceu.</p>
+      <h2>Como pedir</h2><p>Chame no ${contact} com o número do pedido. A loja envia as instruções e o código de postagem pago.</p>
+      <h2>Quando o dinheiro volta</h2><ul><li><b>Pix:</b> devolvemos por Pix, na conta que fez o pagamento, em até 5 dias úteis depois de recebermos o produto.</li><li><b>Cartão:</b> pedimos o estorno ao PagBank no mesmo dia em que aprovamos a devolução. O valor aparece na fatura em até duas faturas, conforme o seu banco.</li></ul>`],
     'entrega-e-pagamento': ['Entrega e pagamento', html`<h2>Frete e prazo</h2><p>O prazo conta em dias úteis, depois da aprovação do pagamento.${s.free_shipping > 0 && ` O frete é grátis em compras a partir de ${brl(s.free_shipping)}.`}</p>
       <table><thead><tr><th>Região</th><th>Frete</th><th>Prazo</th></tr></thead><tbody>${Object.entries(names).map(([k, n]) => html`<tr><td>${n}</td><td>${s.shipping[k].price ? brl(s.shipping[k].price) : 'Grátis'}</td><td>até ${s.shipping[k].days} dias úteis</td></tr>`)}</tbody></table>
       <h2>Pix</h2><p>O QR Code vale por 30 minutos.${s.pix_discount > 0 && ` Pagando com Pix você tem ${s.pix_discount}% de desconto.`} Se o prazo passar, o pedido é cancelado e nada é cobrado.</p>
       <h2>Cartão</h2><p>O pagamento acontece no site do PagBank${s.installments_max > 1 && `, em até ${s.installments_max}x no crédito`}. O valor das parcelas e os juros, se houver, aparecem lá antes de você confirmar. A loja não recebe os dados do seu cartão.</p>`],
-    'privacidade': ['Política de privacidade', html`<h2>O que coletamos</h2><p>Nome, e-mail, celular, CPF e endereço, informados por você ao fechar um pedido. Usamos esses dados para cobrar, emitir nota, entregar e atender você.</p>
-      <h2>Com quem compartilhamos</h2><p>Com o PagBank, que processa o pagamento, e com a transportadora, que faz a entrega. O CEP é consultado no serviço ViaCEP para preencher o endereço. Não vendemos seus dados.</p>
+    'privacidade': ['Política de privacidade', html`<h2>Quem cuida dos seus dados</h2><p>${seller} é a responsável pelos dados tratados neste site. Fale sobre privacidade pelo ${contact}.</p>
+      <h2>O que coletamos e por quê</h2><ul><li>Nome, e-mail, celular, CPF e endereço, que você informa ao fechar o pedido: para cobrar, entregar, emitir nota e atender você.</li><li>Dados do pedido e do pagamento: para cumprir obrigações fiscais e para prevenir fraudes.</li><li>Não recebemos nem guardamos os dados do seu cartão. Eles são digitados no site do PagBank.</li></ul>
+      <h2>Com quem compartilhamos</h2><ul><li>PagBank, que processa o pagamento.</li><li>Transportadora ou Correios, que fazem a entrega.</li><li>ViaCEP, que recebe só o CEP para preencher o endereço.</li><li>Se você nos chamar no WhatsApp, a conversa passa pelo aplicativo da Meta.</li></ul><p>Não vendemos seus dados.</p>
+      <h2>Onde ficam guardados</h2><p>Em servidor contratado da Railway, que pode ficar fora do Brasil, com acesso protegido por senha e conexão segura (https).</p>
+      <h2>Avaliações</h2><p>Se você avaliar um produto, a nota, o texto e o seu primeiro nome aparecem na página do produto.</p>
       <h2>O que fica no seu aparelho</h2><p>Carrinho, favoritos e produtos vistos ficam guardados no seu navegador. O site não usa cookies de publicidade nem de rastreamento.</p>
-      <h2>Seus direitos</h2><p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir acesso, correção ou exclusão dos seus dados por ${contact}. Dados de compras podem ser mantidos pelo prazo que a lei fiscal exige.</p>`],
-    'termos': ['Termos de uso', html`<h2>Quem vende</h2><p>Este site é operado por ${s.legal_name || s.store_name}${s.cnpj && `, CNPJ ${s.cnpj}`}${s.address && `, ${s.address}`}.</p>
-      <h2>Preços e estoque</h2><p>Vale o preço mostrado ao fechar o pedido. Os produtos ficam reservados para você enquanto o prazo de pagamento não vence.</p>
-      <h2>Pedidos</h2><p>O pedido é confirmado quando o pagamento é aprovado. Se faltar um produto depois disso, você escolhe entre outro item ou o dinheiro de volta.</p>
-      <h2>Marcas</h2><p>As marcas dos produtos pertencem aos seus donos e aparecem apenas para identificar o que está à venda.</p>`],
+      <h2>Por quanto tempo</h2><p>Guardamos os dados do pedido pelo prazo que a lei fiscal exige (em geral, 5 anos). Depois, apagamos.</p>
+      <h2>Seus direitos</h2><p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir para saber quais dados temos, corrigir, apagar ou receber uma cópia deles. Respondemos em até 15 dias. Você também pode reclamar na Autoridade Nacional de Proteção de Dados (ANPD).</p>
+      <h2>Mudanças</h2><p>Se esta política mudar, a data abaixo é atualizada. Última atualização: ${LEGAL_UPDATED}.</p>`],
+    'termos': ['Termos de uso', html`<h2>Quem vende</h2><p>Este site é operado por ${seller}${s.address && `, ${s.address}`}. Contato: ${contact}.</p>
+      <h2>Produtos</h2><p>Vendemos perfumes originais. As fotos são ilustrativas: a caixa e o frasco podem mudar conforme o lote do fabricante. Os decants são porções de perfume original, transferidas pela loja para frascos menores.</p>
+      <h2>Preços</h2><p>Vale o preço mostrado ao fechar o pedido. O desconto do Pix vale só para pagamento com Pix. Se um preço aparecer com erro evidente (por exemplo, um perfume por R$ 1), a loja pode cancelar o pedido e devolver todo o valor pago.</p>
+      <h2>Pagamento e reserva</h2><p>O pagamento é feito pelo PagBank, por Pix ou cartão. Os produtos ficam reservados enquanto o prazo de pagamento não vence (30 minutos no Pix e 60 minutos no cartão). Depois disso, o pedido é cancelado e nada é cobrado.</p>
+      <h2>Pedidos e entrega</h2><p>O pedido é confirmado quando o pagamento é aprovado. O prazo de entrega conta em dias úteis a partir da aprovação. Se faltar um produto depois disso, você escolhe entre outro item ou o dinheiro de volta.</p>
+      <h2>Trocas e devoluções</h2><p>Seguem a página <a href="/trocas-e-devolucoes">Trocas e devoluções</a> e o Código de Defesa do Consumidor.</p>
+      <h2>Avaliações</h2><p>Só quem recebeu o produto pode avaliar. A loja pode deixar de publicar textos ofensivos ou que não falem do produto.</p>
+      <h2>Marcas</h2><p>As marcas pertencem aos seus donos e aparecem apenas para identificar o que está à venda. A ${s.store_name} não é representante oficial das marcas.</p>
+      <h2>Dúvidas e conflitos</h2><p>Fale primeiro com a gente. Se precisar, vale a lei brasileira e o foro da cidade onde você mora.</p>
+      <p>Última atualização: ${LEGAL_UPDATED}.</p>`],
   };
   if (!Object.hasOwn(P, slug)) return null;
   const [title, body] = P[slug];

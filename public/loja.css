@@ -232,6 +232,8 @@ input[type=radio], input[type=checkbox] { accent-color: #000; width: 1.125rem; h
 .narrow { max-width: 44rem; padding-block: 2.5rem; }
 .narrow h2 { margin-top: 2rem; font-size: 1.625rem; }
 .narrow p { margin-top: .75rem; }
+.narrow ul { margin-top: .75rem; padding-left: 1.25rem; list-style: disc; }
+.narrow li + li { margin-top: .375rem; }
 .track { display: grid; gap: 1rem; margin-top: 1.5rem; max-width: 24rem; }
 .track label { display: grid; font-weight: 600; }
 table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
