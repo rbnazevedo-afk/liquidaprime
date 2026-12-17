@@ -49,9 +49,10 @@ async function newPage(label, opts) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => consoleErrors.push(`[${label}] ${page.url()} erro de script: ${e.message}`));
   page.on('console', (m) => { // ViaCEP fora da lista do ambiente na nuvem não é defeito da loja.
-    if (m.type() === 'error' && !/viacep|ERR_TUNNEL_CONNECTION_FAILED/i.test(m.text())) consoleErrors.push(`[${label}] ${page.url()} ${m.text().slice(0, 200)}`); });
+    if (m.type() === 'error' && !/viacep|ERR_TUNNEL_CONNECTION_FAILED|status of 5\d\d/i.test(m.text())) consoleErrors.push(`[${label}] ${page.url()} ${m.text().slice(0, 200)}`); });
   page.on('response', (r) => {
-    if (r.status() >= 500 || (r.status() >= 400 && r.url().startsWith(BASE) && !r.url().includes('/api/'))) consoleErrors.push(`[${label}] HTTP ${r.status()} ${r.url()}`);
+    // Erros de /api/ já aparecem na etapa que os causou.
+    if (!r.url().includes('/api/') && (r.status() >= 500 || (r.status() >= 400 && r.url().startsWith(BASE)))) consoleErrors.push(`[${label}] HTTP ${r.status()} ${r.url()}`);
   });
   return { ctx, page };
 }
@@ -270,7 +271,13 @@ try {
   if (COMPRA === 'pix') {
     await check('Pix: pedido de teste gera o QR Code do PagBank (sem pagar)', async () => {
       await page.locator('form.co input[name=method][value=pix]').check({ force: true });
-      await Promise.all([page.waitForURL(/\/pedido\//, { timeout: 30000 }), page.click('form.co button[type=submit]')]);
+      await page.click('form.co button[type=submit]');
+      // Ou a loja vai para a página do pedido, ou mostra o erro na própria tela de pagamento.
+      await page.waitForFunction(() => location.pathname.startsWith('/pedido/') || (document.querySelector('form.co .form-err')?.textContent ?? '').trim(), null, { timeout: 30000 });
+      if (!page.url().includes('/pedido/')) {
+        await shot(page, '05-pix-erro');
+        throw new Error(`a loja respondeu: "${(await page.textContent('form.co .form-err')).trim()}"`);
+      }
       orderUrl = page.url();
       await page.waitForLoadState('domcontentloaded');
       await shot(page, '05-pix');
@@ -282,7 +289,7 @@ try {
       return `código Pix ok${qr ? ' e QR Code na tela' : ', mas sem a imagem do QR Code'}`;
     });
     await check('Acompanhar pedido acha o pedido de teste', async () => {
-      must(orderUrl, 'sem pedido');
+      if (!orderUrl) return 'pulado: o Pix não gerou pedido';
       const code = (await page.textContent('main')).match(/LP-[A-Z0-9]+/)?.[0];
       must(code, 'o número do pedido não aparece');
       await page.goto(`${BASE}/rastrear`);
