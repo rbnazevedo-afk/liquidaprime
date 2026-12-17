@@ -6,7 +6,7 @@ import { all, get, run, settings, categories, listProducts, productBy, brands, f
 import { UserError, rateLimit, normalize, slugify } from './util.js';
 import * as pages from './pages.js';
 import { quote, createOrder, shippingFor, orderByToken, itemsOf, markPaid, syncOrder, paymentNotice, expireOrders } from './orders.js';
-import { simulated, paymentsReady, validSignature, noticeOrderId, WEBHOOK_PATH, BASE_URL, PRODUCTION } from './payments.js';
+import { simulated, paymentsReady, pagbankAccess, validSignature, noticeOrderId, WEBHOOK_PATH, BASE_URL, PRODUCTION } from './payments.js';
 import { adminRoutes, isAdmin, announceSetup, cleanPhotos } from './admin.js';
 import { illustration } from './illustrations.js';
 import { staticFile, asset, STORE_CSS_HASH, FONTS } from './assets.js';
@@ -172,6 +172,8 @@ async function handle(req, res) {
   for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
 
   if (path === '/saude') { get('SELECT 1 AS ok'); return json(res, { ok: true }); }
+  // Se o PagBank já liberou a conta para vender (sem cobrar nada). Usado para acompanhar a homologação.
+  if (path === '/saude/pagbank') return json(res, { pagbank: await pagbankAccess() });
   // Um endereço só: www, sem www e o endereço da hospedagem levam ao domínio oficial.
   const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '');
   if (PRODUCTION && host !== BASE_HOST && (req.method === 'GET' || req.method === 'HEAD')) {

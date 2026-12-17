@@ -73,6 +73,7 @@ before(async () => {
     const send = (d, s = 200) => { res.writeHead(s, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(d)); };
     pb.auth.push(req.headers.authorization);
     if (pb.down) return send({ error_messages: [{ description: 'fora do ar' }] }, 503);
+    if (pb.blocked) return send({ error_messages: [{ code: 'ACCESS_DENIED', description: 'whitelist access required. Contact PagSeguro' }] }, 403);
     const url = new URL(req.url, 'http://pb');
     if (url.pathname.startsWith('/qrcode/')) { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG); }
     if (req.method === 'POST') {
@@ -411,6 +412,18 @@ test('falha do PagBank não deixa estoque preso', async () => {
   assert.match(r.data.error, /WhatsApp/);
   for (const page of ['/checkout', '/carrinho']) assert.match((await live.call(page)).data, /data-wa-btn hidden href="https:\/\/wa.me\/5511959460333/);
   assert.equal(await stock(), before);
+});
+
+test('/saude/pagbank diz se a conta já foi liberada, sem criar cobrança', async () => {
+  pb.blocked = true;
+  const shop = await startShop({ PAGBANK_TOKEN: TOKEN, PAGBANK_API_URL: pb.url, BASE_URL: 'https://loja.example' });
+  const before = pb.bodies.length;
+  assert.deepEqual((await shop.call('/saude/pagbank')).data, { pagbank: 'bloqueado' });
+  pb.blocked = false;
+  const other = await startShop({ PAGBANK_TOKEN: TOKEN, PAGBANK_API_URL: pb.url, BASE_URL: 'https://loja.example' });
+  assert.deepEqual((await other.call('/saude/pagbank')).data, { pagbank: 'liberado' });
+  assert.deepEqual((await demo.call('/saude/pagbank')).data, { pagbank: 'sem_token' });
+  assert.equal(pb.bodies.length, before, 'nenhum pedido criado');
 });
 
 test('arquivo de homologação: Pix e cartão no sandbox, sem mostrar o token', async () => {
