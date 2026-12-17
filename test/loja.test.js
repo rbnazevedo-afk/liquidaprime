@@ -630,3 +630,16 @@ test('vitrine: menu com 6 itens no máximo', async () => {
   assert.deepEqual(menu.map((m) => m[1]), ['Masculinos', 'Femininos', 'Árabes', 'Nicho', 'Marcas', 'Ofertas']);
   assert.match((await shop.call('/c/nicho')).data, /<a href="\/c\/nicho" aria-current="page">Nicho<\/a>/);
 });
+
+test('vitrine: card mostra o ml e só a linha do Pix', async () => {
+  const shop = await startShop();
+  const list = (await shop.call('/masculinos')).data;
+  const cards = list.match(/<article class="card[\s\S]*?<\/article>/g);
+  assert.ok(cards.length > 0);
+  for (const c of cards) {
+    assert.match(c, /<p class="ml">[^<]*ml<\/p>/);
+    assert.ok(!/até \d+x/.test(c), 'card sem "até 12x" sem valor');
+  }
+  assert.match(list, /<p class="ml">50, 100 e 200 ml<\/p>/);
+  assert.match(cards.join(''), /no Pix<\/b>/);
+});

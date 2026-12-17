@@ -117,6 +117,22 @@ export function installmentText(price) {
   return s.installments_max > 1 ? `ou em até ${s.installments_max}x no cartão` : '';
 }
 const pixPrice = (price) => Math.round(price * (1 - settings().pix_discount / 100));
+// Tamanhos do card: "100 ml" ou "50, 100 e 200 ml" (pedido do Ruben: o card mostra o ml).
+export function sizesText(labels) {
+  if (!labels.length) return '';
+  // "100 ml (sem caixa)" conta como 100 ml; tamanhos repetidos aparecem uma vez só.
+  const found = labels.map((l) => l.match(/^(\d+(?:[.,]\d+)?)\s*ml\b/i)?.[1]);
+  const ml = [...new Set(found)];
+  if (found.every(Boolean)) return ml.length === 1 ? `${ml[0]} ml` : `${ml.slice(0, -1).join(', ')} e ${ml.at(-1)} ml`;
+  return labels.join(' · ');
+}
+// Linha de pagamento do card: só o Pix. Sem desconto no Pix, só a parcela sem juros com valor. Nunca "até 12x" sem valor.
+function cardTerms(price) {
+  const s = settings();
+  if (s.pix_discount > 0) return html`<b>${brl(pixPrice(price))} no Pix</b>`;
+  const n = Math.min(s.installments_free, Math.floor(price / 500));
+  return n > 1 ? `${n}x de ${brl(Math.ceil(price / n))} sem juros` : '';
+}
 // Preço da página do produto; troca sozinho quando o cliente escolhe outro tamanho.
 const priceBlock = (price, old, s, from = false) => html`<p class="price xl">${from && html`<small>A partir de</small>`}${old > price && html`<s>${brl(old)}</s>`}<strong>${brl(price)}</strong>${old > price && html` <span class="off-inline">-${Math.round((1 - price / old) * 100)}%</span>`}</p>
     <p class="terms">${s.pix_discount > 0 && html`<b>${brl(pixPrice(price))} no Pix (${s.pix_discount}% de desconto)</b><br>`}${installmentText(price)}</p>`;
@@ -124,7 +140,6 @@ const priceBlock = (price, old, s, from = false) => html`<p class="price xl">${f
 const stars = (r, n) => html`<span class="stars" aria-label="Nota ${r.toFixed(1).replace('.', ',')} de 5, ${n} ${n === 1 ? 'avaliação' : 'avaliações'}"><i aria-hidden="true">${'★'.repeat(Math.round(r))}${'☆'.repeat(5 - Math.round(r))}</i> (${n})</span>`;
 
 export function card(p, eager = false) {
-  const s = settings();
   return html`<article class="card${p.stock ? '' : ' out'}">
     <div class="pic"><img src="${p.images[0] ?? '/icone.svg'}" alt="" width="400" height="400" ${!eager && raw('loading="lazy"')}>
       ${p.off > 0 && html`<span class="off">-${p.off}%</span>`}
@@ -132,9 +147,10 @@ export function card(p, eager = false) {
     ${p.families?.length > 0 && html`<p class="fams">${p.families.slice(0, 2).join(' · ')}</p>`}
     ${p.brand && html`<p class="brand">${p.brand}</p>`}
     <h3><a href="/p/${p.slug}">${p.name}</a></h3>
+    ${p.sizes?.length > 0 && html`<p class="ml">${sizesText(p.sizes)}</p>`}
     ${p.rating_count > 0 && stars(p.rating, p.rating_count)}
     ${p.stock ? html`<p class="price">${p.price_max > p.price && html`<small>A partir de</small>`}${p.off > 0 && html`<s>${brl(p.old_price)}</s>`}<strong>${brl(p.price)}</strong></p>
-    <p class="terms">${s.pix_discount > 0 ? html`<b>${brl(pixPrice(p.price))} no Pix</b> ` : ''}${installmentText(p.price)}</p>` : html`<p class="soldout">Esgotado</p>`}
+    ${cardTerms(p.price) && html`<p class="terms">${cardTerms(p.price)}</p>`}` : html`<p class="soldout">Esgotado</p>`}
   </article>`;
 }
 export const grid = (items, eager = 0) => html`<div class="grid">${items.map((p, i) => card(p, i < eager))}</div>`;

@@ -115,6 +115,7 @@ h2 { font-size: 2rem; }
 .card:hover h3 a { text-decoration: underline; }
 .card .pic { margin-bottom: .625rem; }
 .brand { font-size: .9375rem; color: var(--soft); }
+.card .ml { font-size: .875rem; color: var(--soft); margin-top: .125rem; }
 .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; margin-top: .25rem; }
 .price strong { font: 800 1.875rem/1.1 var(--cond); }
 .price s { color: var(--soft); }
