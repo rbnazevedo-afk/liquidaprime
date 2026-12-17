@@ -46,6 +46,7 @@ e aqui fica só a referência.
 | `src/server.js` | Servidor HTTP e todas as rotas da loja, API e webhook |
 | `src/pages.js` | HTML das páginas da vitrine (renderizado no servidor) |
 | `src/orders.js` | Carrinho, frete, cupons, pedidos, estoque, expiração |
+| `src/frete.js` | Cotação no SuperFrete (PAC, SEDEX, Mini Envios), peso = ml, caixa ou envelope |
 | `src/payments.js` | PagBank: Pix direto (QR na loja) e cartão via Checkout PagBank, assinatura do aviso |
 | `src/admin.js` | Painel: login, produtos, fotos, pedidos, cupons, configurações |
 | `src/db.js` | SQLite (`node:sqlite`): tabelas, configurações padrão, carga do catálogo inicial |
@@ -75,7 +76,9 @@ e aqui fica só a referência.
   Páginas: `/mais-vendidos` (ordem por `sold`), `/masculinos`, `/femininos`, `/marcas`, `/marca/<x>`, `/familias`, `/familia/<x>`.
 - **Estoque:** reservado ao criar o pedido; devolvido se o pedido expira
   (Pix 30 min, cartão 60 min) ou é cancelado.
-- **Frete:** tabela por região, calculada a partir do CEP (sem Correios).
+- **Frete (desde 17/12/2026):** cotado no SuperFrete (`POST /api/v0/calculator`, `SUPERFRETE_TOKEN`, CEP de origem no painel),
+  peso 1 ml = 1 g (pedido do Ruben); o cliente escolhe PAC/SEDEX/Mini Envios (`ship` no carrinho e no pedido; fica em `orders.shipping_service`).
+  Cotação guardada 30 min. Sem token/CEP ou com erro, vale a tabela fixa por região. A etiqueta é comprada à mão no SuperFrete.
 - **Produção** (`NODE_ENV=production`): exige `BASE_URL` com https, redireciona qualquer
   outro endereço para ele e desliga o pagamento simulado.
 - **Velocidade no celular:** meta de abrir em até 2 s no 4G. O CSS da vitrine vai dentro do HTML
@@ -89,7 +92,7 @@ e aqui fica só a referência.
 
 - Domínio `liquidaprime.com.br`, hospedagem Railway (plano Hobby, volume em `/data`).
 - O `Dockerfile` exige o volume montado em `/data` (`REQUIRE_VOLUME=1`).
-- Variáveis na Railway: `BASE_URL`, `TRUST_PROXY=x-real-ip`, `PAGBANK_TOKEN`.
+- Variáveis na Railway: `BASE_URL`, `TRUST_PROXY=x-real-ip`, `PAGBANK_TOKEN`, `SUPERFRETE_TOKEN`.
 - O DNS do registro.br não aceita CNAME na raiz: usar DNS da Cloudflare (só DNS, nuvem cinza)
   para ter `liquidaprime.com.br` e `www` apontando para a Railway.
 - Só uma cópia da loja rodando por vez (SQLite local).
@@ -97,5 +100,5 @@ e aqui fica só a referência.
 ## Pendências para vender
 
 Token do PagBank e compra real de teste (Pix e cartão), estoque real dos perfumes,
-tabela de frete, dados da empresa (razão social, CNPJ, endereço, e-mail),
+token do SuperFrete e CEP de origem, dados da empresa (razão social, CNPJ, endereço, e-mail),
 revisão dos textos legais. A tela Resumo do painel mostra o que falta.

@@ -76,6 +76,7 @@ addColumn('products', 'family', "TEXT NOT NULL DEFAULT ''"); // famílias olfati
 addColumn('products', 'notes', "TEXT NOT NULL DEFAULT ''"); // pirâmide olfativa em JSON: { topo, coracao, fundo }
 addColumn('variants', 'price', 'INTEGER'); // preço do tamanho; vazio = preço do produto
 addColumn('variants', 'old_price', 'INTEGER');
+addColumn('orders', 'shipping_service', "TEXT NOT NULL DEFAULT ''"); // PAC, SEDEX ou Mini Envios (frete pelo SuperFrete)
 
 const cache = new Map();
 export function prep(sql) {
@@ -113,6 +114,7 @@ export const DEFAULTS = {
   x: 'https://x.com/LIQUIDAPRIME_',
   pix_discount: 10, installments_max: 12, installments_free: 1,
   free_shipping: 0, shipping_reviewed: false,
+  origin_cep: '', handling_days: 1, // frete pelo SuperFrete: CEP de onde sai a encomenda e dias para postar
   shipping: {
     sp: { price: 1990, days: 4 }, sudeste: { price: 2490, days: 6 }, sul: { price: 2690, days: 7 },
     centro: { price: 2990, days: 8 }, nordeste: { price: 3490, days: 10 }, norte: { price: 3990, days: 14 },

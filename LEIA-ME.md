@@ -38,6 +38,16 @@ Parcelas: em Configurações, "Máximo de parcelas" limita o parcelamento, e "Pa
 
 Antes de divulgar, faça uma compra real de valor baixo no Pix e outra no cartão. Confira se as duas aparecem como pagas no painel e peça o reembolso no PagBank.
 
+## Ligar o frete do SuperFrete
+
+O frete é calculado na hora pelo SuperFrete (Correios: PAC, SEDEX e Mini Envios), e o cliente escolhe a forma de envio no carrinho. O peso conta 1 grama para cada ml do perfume (100 ml = 100 g). Decants vão em envelope (24 x 16 x 4 cm) e frascos em caixa (24 x 16 x 12 cm).
+
+1. Crie a conta grátis em superfrete.com. Em **Integrações**, escolha **Desenvolvedores** e clique em **Integrar** para gerar o token.
+2. Coloque o token em `SUPERFRETE_TOKEN` nas variáveis da hospedagem (ou no `.env`) e reinicie a loja. Para testar com a conta de testes, use também `SUPERFRETE_SANDBOX=1`.
+3. No painel, em Configurações > Frete, preencha o CEP de onde saem as encomendas e os dias que você leva para postar.
+
+Sem o token, sem o CEP de origem ou se o SuperFrete não responder, a loja usa a tabela fixa por região da mesma tela. A etiqueta continua sendo comprada no site do SuperFrete; o pedido no painel mostra a forma de envio que o cliente escolheu.
+
 ## Publicar na internet
 
 A loja está preparada para a Railway, com o domínio `liquidaprime.com.br`. O `Dockerfile` define a versão do Node e só deixa a loja iniciar com um disco permanente em `/data`.
@@ -49,6 +59,7 @@ Variáveis do serviço:
 | `BASE_URL` | o endereço oficial, com https |
 | `TRUST_PROXY` | `x-real-ip` |
 | `PAGBANK_TOKEN` | do PagBank, digitado no painel da Railway |
+| `SUPERFRETE_TOKEN` | do SuperFrete, digitado no painel da Railway |
 
 - A loja já vem com 27 produtos cadastrados (fotos, notas, preços por tamanho), também na versão publicada. O estoque começa com 10 unidades em cada tamanho (frascos e decants), como o Ruben pediu em 17/12: ajuste no painel quando vender ou receber mercadoria. Desconto no Pix começa em 10% (painel, Configurações).
 - Todo outro endereço, como o `www`, leva para o de `BASE_URL`.
@@ -64,7 +75,7 @@ Pare a loja e copie a pasta `data` inteira, ou a pasta de `DATA_DIR`. Ela guarda
 ## Limites desta versão
 
 - A loja não envia e-mail. O cliente acompanha pela página do pedido, e o painel abre o WhatsApp com a mensagem pronta.
-- O frete é uma tabela por região, sem integração com Correios ou transportadora.
+- O frete é cotado no SuperFrete, mas a etiqueta é comprada à mão no site dele.
 - O reembolso é feito no PagBank. O pedido muda para "Reembolsado" quando o aviso chega.
 - A nota fiscal é emitida fora da loja.
 - O cliente compra sem criar conta.

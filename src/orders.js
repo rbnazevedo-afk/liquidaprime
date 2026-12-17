@@ -3,6 +3,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { all, get, run, tx, settings } from './db.js';
 import { UserError, digits, validCPF, ufFromCep, regionOf } from './util.js';
 import { startPayment, fetchPayment, paymentsFor, paymentsReady, PRODUCTION } from './payments.js';
+import { freteOptions } from './frete.js';
 
 export const STATUS = {
   pendente: 'Aguardando pagamento', pago: 'Pagamento aprovado', enviado: 'Enviado',
@@ -12,17 +13,32 @@ const MAX_QTY = 10;
 const PIX_MINUTES = 30;
 const CARD_MINUTES = 60;
 
-export function shippingFor(cep, subtotal) {
-  const uf = ufFromCep(cep);
+// Frete: SuperFrete quando configurado (a pessoa escolhe PAC, SEDEX ou Mini Envios);
+// senão, a tabela fixa por região do painel. items: [{ label, qty }].
+export async function shippingFor(cep, subtotal, items = [], service) {
+  const c = digits(cep);
+  const uf = ufFromCep(c);
   if (!uf) return null;
   const s = settings();
-  const rule = s.shipping[regionOf(uf)];
   const free = s.free_shipping > 0 && subtotal >= s.free_shipping;
+  const options = await freteOptions(c, items.filter((i) => i.qty > 0), subtotal);
+  if (options) {
+    const pick = options.find((o) => o.service === Number(service)) ?? options[0];
+    return { uf, price: free ? 0 : pick.price, days: pick.days, free, service: pick.service, name: pick.name,
+      options: options.map((o) => ({ ...o, price: free ? 0 : o.price })) };
+  }
+  const rule = s.shipping[regionOf(uf)];
   return { uf, price: free ? 0 : rule.price, days: rule.days, free };
 }
 
 // Única fonte dos valores: o navegador só envia quais itens e quantidades.
-export function quote({ items, cep, coupon, method }) {
+export async function quote(body) {
+  const q = build(body);
+  if (!body.cep) return q;
+  return build(body, await shippingFor(body.cep, q.subtotal, q.lines.map((l) => ({ label: l.label, qty: l.qty })), body.ship));
+}
+
+function build({ items, coupon, method }, shipping = null) {
   const s = settings();
   const wanted = new Map();
   for (const it of Array.isArray(items) ? items.slice(0, 50) : []) {
@@ -52,7 +68,6 @@ export function quote({ items, cep, coupon, method }) {
   }
   const couponValue = couponInfo?.value ?? 0;
   const pixValue = method === 'pix' ? Math.round((subtotal - couponValue) * s.pix_discount / 100) : 0;
-  const shipping = cep ? shippingFor(cep, subtotal) : null;
   return {
     lines, subtotal, coupon: couponInfo, couponValue, pixValue, shipping,
     missing_for_free: s.free_shipping > subtotal ? s.free_shipping - subtotal : 0,
@@ -87,8 +102,11 @@ export async function createOrder(body) {
   if (method !== 'pix' && method !== 'cartao') throw new UserError('Escolha Pix ou cartão.');
   const c = validateCustomer(body);
 
+  // O frete é consultado antes (pode ir ao SuperFrete); o resto é recalculado dentro da transação.
+  const shipping = (await quote({ items: body.items, cep: c.cep, coupon: body.coupon, method, ship: body.ship })).shipping;
+  if (!shipping) throw new UserError('Confira o CEP: não conseguimos calcular o frete.');
   const order = tx(() => {
-    const q = quote({ items: body.items, cep: c.cep, coupon: body.coupon, method });
+    const q = build({ items: body.items, coupon: body.coupon, method }, shipping);
     if (!q.lines.length) throw new UserError('Seu carrinho está vazio.');
     const short = q.lines.find((l) => l.qty < l.wanted);
     if (short) throw new UserError(`O estoque de "${short.name}" (${short.label}) mudou. Volte ao carrinho para ajustar.`, 409);
@@ -101,10 +119,10 @@ export async function createOrder(body) {
     const now = Date.now();
     const address = { cep: c.cep, street: c.street, number: c.number, complement: c.complement, district: c.district, city: c.city, uf: q.shipping.uf };
     const { lastInsertRowid: id } = run(`INSERT INTO orders
-      (code, token, status, method, name, email, phone, cpf, address, subtotal, discount, shipping, total, shipping_days, coupon, created, expires)
-      VALUES (?, ?, 'pendente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (code, token, status, method, name, email, phone, cpf, address, subtotal, discount, shipping, total, shipping_days, shipping_service, coupon, created, expires)
+      VALUES (?, ?, 'pendente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       newCode(), randomBytes(24).toString('base64url'), method, c.name, c.email, c.phone, c.cpf, JSON.stringify(address),
-      q.subtotal, q.couponValue + q.pixValue, q.shipping.price, q.total, q.shipping.days, q.coupon?.code ?? null,
+      q.subtotal, q.couponValue + q.pixValue, q.shipping.price, q.total, q.shipping.days, q.shipping.name ?? '', q.coupon?.code ?? null,
       now, now + (method === 'pix' ? PIX_MINUTES : CARD_MINUTES) * 60_000);
     for (const l of q.lines) {
       const r = run('UPDATE variants SET stock = stock - ? WHERE id = ? AND stock >= ?', l.qty, l.variant_id, l.qty);

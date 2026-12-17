@@ -19,7 +19,7 @@ async function startShop(env = {}) {
   dirs.push(dir);
   const port = 20000 + Math.floor(Math.random() * 30000);
   const clean = { ...process.env };
-  for (const k of ['PAGBANK_TOKEN', 'PAGBANK_SANDBOX', 'BASE_URL', 'NODE_ENV', 'TRUST_PROXY']) delete clean[k];
+  for (const k of ['PAGBANK_TOKEN', 'PAGBANK_SANDBOX', 'SUPERFRETE_TOKEN', 'SUPERFRETE_SANDBOX', 'SUPERFRETE_API_URL', 'BASE_URL', 'NODE_ENV', 'TRUST_PROXY']) delete clean[k];
   const child = spawn(process.execPath, [SERVER], { env: { ...clean, DATA_DIR: dir, PORT: String(port), ...env } });
   running.push(child);
   let log = '';
@@ -403,4 +403,83 @@ test('produção: sem exemplos, endereço único e IP informado pela hospedagem'
   // Limite geral: muitas tentativas de endereços diferentes também são barradas.
   for (let i = 3; i < 60; i++) await tryLogin(`198.51.100.${i}`);
   assert.equal((await tryLogin('198.51.100.250')).status, 429);
+});
+test('frete pelo SuperFrete: peso em ml, PAC/SEDEX/Mini Envios à escolha e tabela fixa se ele falhar', async () => {
+  // SuperFrete falso: preço cresce com o peso; Mini Envios só até 300 g.
+  const sf = { bodies: [], headers: [], down: false };
+  const sfServer = createServer(async (req, res) => {
+    let raw = ''; for await (const c of req) raw += c;
+    sf.headers.push(req.headers);
+    if (sf.down || req.url !== '/api/v0/calculator') { res.writeHead(500); return res.end('{}'); }
+    const body = JSON.parse(raw);
+    sf.bodies.push(body);
+    const w = body.package.weight;
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify([
+      { id: 1, name: 'PAC', price: (20 + w * 10).toFixed(2), delivery_time: 5, company: { name: 'Correios' } },
+      { id: 2, name: 'SEDEX', price: (35 + w * 10).toFixed(2), delivery_time: 2, company: { name: 'Correios' } },
+      w <= 0.3 ? { id: 17, name: 'Mini Envios', price: '12.50', delivery_time: 7 } : { id: 17, name: 'Mini Envios', error: 'Peso excedido', has_error: true },
+    ]));
+  });
+  await new Promise((r) => sfServer.listen(0, '127.0.0.1', r));
+  try {
+    const shop = await startShop({ SUPERFRETE_TOKEN: 'sf-token-de-teste', SUPERFRETE_API_URL: `http://127.0.0.1:${sfServer.address().port}` });
+    assert.equal((await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD })).status, 200);
+    const { products } = (await shop.call('/api/admin/produtos')).data;
+    const variantsOf = async (name) => (await shop.call(`/api/admin/produtos/${products.find((p) => p.name === name).id}`)).data.variants;
+    const [asad] = await variantsOf('Asad Eau de Parfum');
+    const decant5 = (await variantsOf('Decant Asad')).find((v) => v.label === '5 ml');
+    const cart = (items, ship) => shop.call('/api/carrinho', 'POST', { items, cep: customer.cep, ship, method: 'pix' });
+
+    // Sem CEP de origem, ainda vale a tabela fixa (SP: R$ 19,90).
+    let q = (await cart([{ v: asad.id, q: 1 }])).data;
+    assert.equal(q.shipping.price, 1990);
+    assert.equal(sf.bodies.length, 0);
+    assert.equal((await shop.call('/api/admin/config', 'PUT', { origin_cep: '1234' })).status, 400);
+    assert.equal((await shop.call('/api/admin/config', 'PUT', { origin_cep: '04538-133', handling_days: 1 })).status, 200);
+
+    // 2 frascos de 100 ml = 200 g, em caixa; o mais barato vem marcado.
+    q = (await cart([{ v: asad.id, q: 2 }])).data;
+    const sent = sf.bodies.at(-1);
+    assert.equal(sent.from.postal_code, '04538133');
+    assert.equal(sent.to.postal_code, '01310100');
+    assert.equal(sent.package.weight, 0.2);
+    assert.equal(sent.package.height, 12);
+    assert.equal(sf.headers.at(-1).authorization, 'Bearer sf-token-de-teste');
+    assert.match(sf.headers.at(-1)['user-agent'], /^LiquidaPrime/);
+    assert.deepEqual(q.shipping.options.map((o) => o.name), ['Mini Envios', 'PAC', 'SEDEX']);
+    assert.equal(q.shipping.price, 1250);
+    assert.equal(q.shipping.days, 8, 'prazo dos Correios + 1 dia para postar');
+    assert.equal(q.total, q.subtotal - q.pixValue + 1250);
+
+    // 4 frascos = 400 g: Mini Envios sai da lista; SEDEX escolhido vale no pedido.
+    q = (await cart([{ v: asad.id, q: 4 }], 2)).data;
+    assert.deepEqual(q.shipping.options.map((o) => o.name), ['PAC', 'SEDEX']);
+    assert.equal(q.shipping.price, 3900);
+    const r = await shop.call('/api/pedidos', 'POST', { ...customer, method: 'pix', items: [{ v: asad.id, q: 4 }], ship: 2, expected_total: q.total });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const order = (await shop.call('/api/admin/pedidos')).data.find((o) => o.link === r.data.url);
+    assert.equal(order.shipping, 3900);
+    assert.equal(order.shipping_service, 'SEDEX');
+    assert.match((await shop.call(r.data.url)).data, /Frete \(SEDEX\)/);
+
+    // Decants vão em envelope: 3 x 5 ml = 15 g.
+    await cart([{ v: decant5.id, q: 3 }]);
+    assert.equal(sf.bodies.at(-1).package.weight, 0.015);
+    assert.equal(sf.bodies.at(-1).package.height, 4);
+
+    // Página do produto calcula pelo tamanho escolhido.
+    const f = (await shop.call(`/api/frete?cep=01310100&total=1&v=${decant5.id}&q=1`)).data;
+    assert.equal(sf.bodies.at(-1).package.weight, 0.01, 'mínimo de 10 g');
+    assert.ok(f.options.length >= 2);
+
+    // SuperFrete fora do ar: a compra segue com a tabela fixa.
+    sf.down = true;
+    q = (await cart([{ v: asad.id, q: 3 }])).data;
+    assert.equal(q.shipping.price, 1990);
+    assert.equal(q.shipping.options, undefined);
+    assert.match((await shop.call('/entrega-e-pagamento')).data, /calculado na hora pelos Correios/);
+  } finally {
+    sfServer.close();
+  }
 });
