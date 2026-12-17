@@ -53,6 +53,7 @@ e aqui fica só a referência.
 | `src/db.js` | SQLite (`node:sqlite`): tabelas, configurações padrão, carga do catálogo inicial |
 | `src/catalogo.js` | Catálogo inicial de perfumes (preços de referência: The King of Parfums/Decants) |
 | `public/catalogo/` | Fotos dos frascos do catálogo inicial (imagens de divulgação das marcas, 800x800 webp) |
+| `src/backup.js` | Cópia de segurança: .zip com `loja.db` (retrato por `VACUUM INTO`) e fotos, baixado no Resumo do painel (`GET /api/admin/backup`); data em `last_backup` |
 | `src/util.js` | HTML seguro, dinheiro, CPF, CEP para estado/região, limite de tentativas |
 | `src/assets.js` | Arquivos de `public/` com versão no endereço (cache longo) e o CSS da vitrine embutido no HTML |
 | `src/illustrations.js` | Desenhos SVG antigos de exemplo (não usados no catálogo atual) |

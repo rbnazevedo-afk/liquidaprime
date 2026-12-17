@@ -84,13 +84,35 @@ async function overview(main) {
   <div class="stats"><div><strong>${brl(r.sales.total)}</strong>vendidos em 30 dias</div><div><strong>${r.sales.orders}</strong>pedidos pagos em 30 dias</div>
   <button data-go="pedidos" data-arg="pago"><strong>${r.to_ship}</strong><span>para enviar</span></button><button data-go="pedidos" data-arg="pendente"><strong>${r.waiting}</strong><span>aguardando pagamento</span></button><button data-go="avaliacoes"><strong>${r.reviews}</strong><span>avaliações para aprovar</span></button></div>
   <div class="cols"><section><h2>${left ? 'Antes de vender de verdade' : 'Tudo pronto para vender'}</h2><ul class="todo">${r.checklist.map((c) => `<li class="${c.ok ? 'ok' : ''}"><i aria-hidden="true">${c.ok ? '✓' : '○'}</i><span>${esc(c.text)}${c.ok ? ' (feito)' : ''}${!c.ok && c.help ? `<small class="hint">${esc(c.help)}</small>` : ''}</span>${!c.ok && c.tab ? `<button class="btn sm" data-go="${c.tab}">Abrir</button>` : ''}</li>`).join('')}</ul></section>
-  <section><h2>Estoque baixo</h2>${r.low.length ? `<ul class="rows">${r.low.map((l) => `<li><button class="name" data-edit="${l.id}">${esc(l.name)}, ${esc(l.label)}</button><span class="${l.stock ? '' : 'zero'}">${l.stock ? `${l.stock} un.` : 'Esgotado'}</span></li>`).join('')}</ul>` : '<p class="empty">Nenhum produto com 2 unidades ou menos.</p>'}</section></div>`;
+  <section><h2>Estoque baixo</h2>${r.low.length ? `<ul class="rows">${r.low.map((l) => `<li><button class="name" data-edit="${l.id}">${esc(l.name)}, ${esc(l.label)}</button><span class="${l.stock ? '' : 'zero'}">${l.stock ? `${l.stock} un.` : 'Esgotado'}</span></li>`).join('')}</ul>` : '<p class="empty">Nenhum produto com 2 unidades ou menos.</p>'}</section></div>
+  <section class="backup"><h2>Cópia de segurança</h2>
+  <p>${r.last_backup ? `Última cópia baixada em ${esc(date(r.last_backup))}.` : 'Nenhuma cópia baixada ainda.'}${!r.last_backup || Date.now() - r.last_backup > 7 * 86_400_000 ? ' <b>Baixe uma agora.</b>' : ''}
+  <small class="hint">Um arquivo .zip com produtos, pedidos, clientes, cupons, configurações e fotos. Baixe uma vez por semana e guarde no computador, em lugar seguro.</small></p>
+  <button class="btn main" data-backup>Baixar cópia de segurança</button></section>`;
   main.addEventListener('click', guard(async (e) => {
     const d = e.target.closest('button')?.dataset ?? {};
     if (d.go) go(d.go, d.arg);
     if (d.edit) { go('produtos', Number(d.edit)); }
     if (d.ok) { await api(`pedidos/${d.ok}/ok`, 'POST', {}); go('resumo'); }
+    if ('backup' in d) await downloadBackup(e.target.closest('button'));
   }));
+}
+
+async function downloadBackup(btn) {
+  btn.disabled = true;
+  btn.textContent = 'Preparando...';
+  try {
+    let res;
+    try { res = await fetch('/api/admin/backup'); } catch { throw new Error('Sem conexão com a loja. Tente de novo.'); }
+    if (res.status === 401) { login(); return; }
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não deu para gerar a cópia. Tente de novo.');
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'liquidaprime-backup.zip';
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    toast('Cópia baixada. Guarde o arquivo em lugar seguro.');
+    go('resumo');
+  } finally { btn.disabled = false; btn.textContent = 'Baixar cópia de segurança'; }
 }
 
 // ---------- Produtos ----------

@@ -81,7 +81,17 @@ Para outra hospedagem: Node.js 26 ou Docker, https e disco permanente. Hospedage
 
 ## Cópia de segurança
 
-Pare a loja e copie a pasta `data` inteira, ou a pasta de `DATA_DIR`. Ela guarda produtos, fotos, pedidos e dados de clientes, então mantenha a cópia em lugar seguro.
+O plano Hobby da Railway não faz cópia do disco da loja. Por isso a cópia sai pelo painel:
+
+1. Entre no painel (`/admin`). Na tela **Resumo**, no fim da página, clique em **Baixar cópia de segurança**.
+2. O navegador baixa `liquidaprime-backup-AAAA-MM-DD.zip`. Guarde em lugar seguro (por exemplo, numa pasta do OneDrive ou Google Drive): ele tem dados de clientes.
+3. Faça isso **uma vez por semana**, e também antes de mudanças grandes. O Resumo mostra a data da última cópia e avisa quando passou de 7 dias.
+
+O arquivo traz `loja.db` (produtos, preços, estoque, pedidos, clientes, cupons, configurações e a senha do painel, guardada embaralhada) e a pasta `fotos` (fotos enviadas pelo painel). As fotos do catálogo inicial já ficam no GitHub.
+
+**Para restaurar:** no computador, pare a loja, descompacte o .zip dentro da pasta `data` (substituindo `loja.db` e `fotos`) e ligue de novo. Na Railway, peça ajuda ao Claude: é preciso enviar os arquivos para o disco `/data` do serviço com a loja parada.
+
+No computador, também dá para parar a loja e copiar a pasta `data` inteira.
 
 ## Limites desta versão
 

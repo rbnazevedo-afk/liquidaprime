@@ -8,6 +8,7 @@ import { STATUS, itemsOf, cancelOrder, markPaid, syncOrder } from './orders.js';
 import { paymentsReady, PRODUCTION, BASE_URL } from './payments.js';
 import { freteReady, freteToken } from './frete.js';
 import { notifyOrder, emailReady } from './email.js';
+import { backupZip } from './backup.js';
 
 const COOKIE = 'lp_admin';
 const SESSION_MS = 7 * 86_400_000;
@@ -194,6 +195,7 @@ function overview() {
     waiting: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'pendente'").n,
     reviews: get('SELECT COUNT(*) AS n FROM reviews WHERE approved = 0').n,
     alerts: all("SELECT id, code, alert FROM orders WHERE alert <> '' ORDER BY id DESC LIMIT 10"),
+    last_backup: s.last_backup,
     low: all(`SELECT p.id, p.name, v.label, v.stock FROM variants v JOIN products p ON p.id = v.product_id
       WHERE p.active = 1 AND v.stock <= 2 ORDER BY v.stock, p.name LIMIT 12`),
     checklist: [
@@ -265,6 +267,14 @@ export const adminRoutes = [
   }],
 
   ['GET', /^\/api\/admin\/resumo$/, overview],
+  // Baixa o .zip com banco e fotos (a resposta sai daqui mesmo, não em JSON).
+  ['GET', /^\/api\/admin\/backup$/, async ({ res }) => {
+    const data = await backupZip();
+    const day = new Date().toISOString().slice(0, 10);
+    res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': data.length, 'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename="liquidaprime-backup-${day}.zip"` });
+    res.end(data);
+  }],
 
   ['GET', /^\/api\/admin\/produtos$/, () => ({
     categories: all('SELECT * FROM categories ORDER BY position, id'),
