@@ -42,7 +42,7 @@ function socialButtons(cls = '') {
 }
 
 export const searchForm = (q = '') => html`<form class="search" action="/busca" role="search">
-  <input type="search" name="q" value="${q}" placeholder="Buscar perfume, marca ou nota" aria-label="Buscar produtos" autocomplete="off" maxlength="80">
+  <input type="search" name="q" value="${q}" placeholder="Buscar perfumes" aria-label="Buscar produtos" autocomplete="off" maxlength="80">
   <button aria-label="Buscar">${icon('search')}</button>
   <div class="suggest" hidden></div>
 </form>`;
