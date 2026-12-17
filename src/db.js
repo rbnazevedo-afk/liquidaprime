@@ -83,6 +83,7 @@ addColumn('orders', 'emailed', "TEXT NOT NULL DEFAULT ''"); // avisos já mandad
 addColumn('admin', 'totp', "TEXT NOT NULL DEFAULT ''"); // chave da verificação em 2 etapas (app autenticador); vazio = desligada
 addColumn('admin', 'totp_step', 'INTEGER NOT NULL DEFAULT 0'); // último código aceito, para não aceitar o mesmo duas vezes
 addColumn('orders', 'shipping_service', "TEXT NOT NULL DEFAULT ''"); // PAC, SEDEX ou Mini Envios (frete pelo SuperFrete)
+addColumn('orders', 'qa', 'INTEGER NOT NULL DEFAULT 0'); // 1 = pedido do robô de QA diário (escondido do painel)
 
 const cache = new Map();
 export function prep(sql) {

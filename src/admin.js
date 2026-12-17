@@ -248,11 +248,11 @@ function overview() {
   const since = Date.now() - 30 * 86_400_000;
   const paid = "status IN ('pago','enviado','entregue')";
   return {
-    sales: get(`SELECT COUNT(*) AS orders, COALESCE(SUM(total), 0) AS total FROM orders WHERE ${paid} AND paid_at > ?`, since),
-    to_ship: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'pago'").n,
-    waiting: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'pendente'").n,
+    sales: get(`SELECT COUNT(*) AS orders, COALESCE(SUM(total), 0) AS total FROM orders WHERE qa = 0 AND ${paid} AND paid_at > ?`, since),
+    to_ship: get("SELECT COUNT(*) AS n FROM orders WHERE qa = 0 AND status = 'pago'").n,
+    waiting: get("SELECT COUNT(*) AS n FROM orders WHERE qa = 0 AND status = 'pendente'").n,
     reviews: get('SELECT COUNT(*) AS n FROM reviews WHERE approved = 0').n,
-    alerts: all("SELECT id, code, alert FROM orders WHERE alert <> '' ORDER BY id DESC LIMIT 10"),
+    alerts: all("SELECT id, code, alert FROM orders WHERE qa = 0 AND alert <> '' ORDER BY id DESC LIMIT 10"),
     last_backup: s.last_backup,
     access: {
       recent: all('SELECT at, ip, device, event, ok FROM admin_log ORDER BY id DESC LIMIT 8'),
@@ -462,7 +462,7 @@ export const adminRoutes = [
   ['GET', /^\/api\/admin\/pedidos$/, ({ url }) => {
     const status = url.searchParams.get('status') ?? '';
     const q = `%${(url.searchParams.get('q') ?? '').trim().slice(0, 60).replace(/[!%_]/g, '!$&')}%`;
-    return db.prepare(`SELECT * FROM orders WHERE (? = '' OR status = ?) AND (code LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!') ORDER BY id DESC LIMIT 200`)
+    return db.prepare(`SELECT * FROM orders WHERE qa = 0 AND (? = '' OR status = ?) AND (code LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!') ORDER BY id DESC LIMIT 200`)
       .all(status, status, q, q, q).map(orderView);
   }],
   ['POST', /^\/api\/admin\/pedidos\/(\d+)\/(enviar|entregar|cancelar|conferir|aprovar|ok)$/, async ({ params, body }) => {

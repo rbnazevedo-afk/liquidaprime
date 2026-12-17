@@ -116,6 +116,12 @@ um acesso? Clique em **Sair de todos os aparelhos** e troque a senha em Configur
 **Regras de ouro:** nunca cole senha ou token em chat, e-mail ou WhatsApp; só envie um pedido quando o painel
 mostrar **Pago** (print de comprovante não vale); 2FA em Google, GitHub, Railway, Cloudflare, registro.br e PagBank.
 
+## Teste diário do site (QA)
+
+Todo dia às 7h um robô entra no site como um cliente e confere páginas, fotos, preços, busca, filtros, carrinho, frete, a tela de pagamento e o celular. Ele vai até o QR do Pix sem pagar: esse pedido de teste (e-mail qa@liquidaprime.com.br) não aparece no painel e é cancelado sozinho em 2 minutos, devolvendo o estoque. O resultado sai na conversa do projeto.
+
+Às segundas há uma compra real pequena: o Claude cria o pedido e manda o Pix; você paga no app do banco, confere se o e-mail chegou e faz o reembolso no PagBank. Para rodar na hora, peça "rode o QA".
+
 ## Limites desta versão
 
 - A loja manda só os e-mails de pagamento aprovado e de envio. O WhatsApp não é automático: a página do pedido e o e-mail têm o botão "Falar no WhatsApp" com o número do pedido escrito, e a conversa segue no seu WhatsApp Business.

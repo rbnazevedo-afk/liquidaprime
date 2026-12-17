@@ -64,6 +64,9 @@ e aqui fica só a referência.
 | `public/` | CSS e JS do navegador (`loja.*` vitrine, `admin.*` painel), `fontes/` (Sofia Sans, servida pela loja) e o logo oficial (`logo-topo.webp` no topo, `logo.webp` no rodapé, `logo-compartilhar.jpg` para WhatsApp/redes, `icone.png` na aba) |
 | `test/loja.test.js` | Testes de ponta a ponta com PagBank falso |
 | `LEIA-ME.md` | Manual para o Ruben: painel, PagBank, publicação, backup |
+| `qa/qa-diario.mjs` | Robô de QA no site real (Playwright, só para o QA): páginas, fotos, busca, filtros, carrinho, frete, Pix sem pagar, celular |
+| `.claude/skills/qa-loja/` | Skill de QA (`/qa-loja`): teste diário com o robô e compra real semanal (o Ruben paga e reembolsa) |
+| `.claude/skills/ux-loja-perfumes/` | Skill de auditoria de UX da vitrine (`/ux-loja-perfumes`): regras com fonte, problemas conhecidos, checklist por página |
 
 ## Como funciona
 
@@ -96,6 +99,8 @@ e aqui fica só a referência.
 - **Erro na compra:** no carrinho e no checkout, qualquer erro mostra o botão "Finalizar pelo WhatsApp" (`data-wa-btn`), já com itens e aviso escritos (pedido do Ruben, 17/12).
 - **Painel seguro (desde 17/12/2026):** verificação em 2 etapas opcional (TOTP, `admin.totp`; emergência:
   `ADMIN_2FA_OFF=1` na Railway), registro de acessos (`admin_log`, últimos 500, no Resumo) e "Sair de todos os aparelhos".
+- **QA diário:** pedido com e-mail `qa@liquidaprime.com.br` (`QA_EMAIL` em `orders.js`, coluna `orders.qa`) é do robô:
+  some do painel e do resumo, vence em 2 minutos (sem a folga de 10) e devolve o estoque. Se for pago, volta a aparecer.
 - **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck).
 - **E-mail (desde 17/12/2026):** Brevo (`BREVO_API_KEY`, remetente `EMAIL_FROM`), sai quando o pedido vira pago e quando é marcado como enviado. Falha vira alerta no painel. WhatsApp não é automático (API paga): só botão wa.me com o número do pedido.
 - Limites atuais (sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.
