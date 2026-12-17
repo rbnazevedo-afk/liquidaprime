@@ -40,7 +40,7 @@ Antes de divulgar, faça uma compra real de valor baixo no Pix e outra no cartã
 
 ## Ligar o frete do SuperFrete
 
-O frete é calculado na hora pelo SuperFrete (Correios: PAC, SEDEX e Mini Envios), e o cliente escolhe a forma de envio no carrinho. O peso conta 1 grama para cada ml do perfume (100 ml = 100 g). Decants vão em envelope (24 x 16 x 4 cm) e frascos em caixa (24 x 16 x 12 cm).
+O frete é calculado na hora pelo SuperFrete (Correios: PAC, SEDEX e Mini Envios), e o cliente escolhe a forma de envio no carrinho. O peso conta 1 grama para cada ml do perfume (100 ml = 100 g). Itens pequenos (até 10 ml) vão em envelope (24 x 16 x 4 cm) e frascos em caixa (24 x 16 x 12 cm).
 
 1. Crie a conta grátis em superfrete.com. Em **Integrações**, escolha **Desenvolvedores** e clique em **Integrar** para gerar o token.
 2. Coloque o token em `SUPERFRETE_TOKEN` nas variáveis da hospedagem (ou no `.env`) e reinicie a loja. Para testar com a conta de testes, use também `SUPERFRETE_SANDBOX=1`.
@@ -72,7 +72,7 @@ Variáveis do serviço:
 | `SUPERFRETE_TOKEN` | do SuperFrete, digitado no painel da Railway |
 | `BREVO_API_KEY` | do Brevo, digitado no painel da Railway (e-mail dos pedidos) |
 
-- A loja já vem com 27 produtos cadastrados (fotos, notas, preços por tamanho), também na versão publicada. O estoque começa com 10 unidades em cada tamanho (frascos e decants), como o Ruben pediu em 17/12: ajuste no painel quando vender ou receber mercadoria. Desconto no Pix começa em 10% (painel, Configurações).
+- A loja já vem com 20 produtos cadastrados (fotos, notas, preços por tamanho), também na versão publicada. O estoque começa com 10 unidades em cada tamanho, como o Ruben pediu em 17/12: ajuste no painel quando vender ou receber mercadoria. Desconto no Pix começa em 10% (painel, Configurações). A loja não vende decants: os 7 que existiam ficam desativados no painel, sem aparecer na vitrine.
 - Todo outro endereço, como o `www`, leva para o de `BASE_URL`.
 - O código do primeiro acesso ao painel aparece nos registros (logs) da Railway.
 - Use apenas uma cópia da loja rodando por vez.

@@ -7,7 +7,6 @@ export const CATEGORIES = [
   ['perfumes-arabes', 'Perfumes Árabes'],
   ['nicho', 'Importados de Nicho'],
   ['importados', 'Perfumes Importados'],
-  ['decants', 'Decants'],
   ['body-splash-e-hidratantes', 'Body Splash e Hidratantes'],
 ];
 
@@ -164,16 +163,3 @@ export const PERFUMES = [
     description: 'Loção corporal perfumada com o cheiro do Alien: jasmim, madeiras e âmbar branco.\n\nHidrata a pele e prolonga o perfume. Use sozinha ou antes do Alien para fixar mais.',
   },
 ];
-
-// Decants: o mesmo perfume original, transferido para frascos pequenos com borrifador.
-const decant = (key, sizes, sold) => ({ decantOf: key, sold, variants: sizes.map(([l, p]) => ml(l, p, null, 10)) });
-export const DECANTS = [
-  decant('club-de-nuit-intense-man', [['2 ml', 1590], ['5 ml', 3490], ['8 ml', 5990]], 40),
-  decant('asad', [['1 ml', 1590], ['2 ml', 2590], ['5 ml', 7490], ['8 ml', 9990]], 42),
-  decant('aventus', [['1 ml', 4505], ['2 ml', 9440], ['5 ml', 23090], ['8 ml', 34640]], 38),
-  decant('layton', [['1 ml', 4190], ['2 ml', 7340], ['5 ml', 14690], ['8 ml', 23090]], 25),
-  decant('hacivat', [['1 ml', 3490], ['2 ml', 5990], ['5 ml', 14490], ['8 ml', 23990]], 22),
-  decant('instant-crush', [['1 ml', 3140], ['2 ml', 4715], ['5 ml', 9440], ['8 ml', 13640]], 15),
-  decant('good-girl', [['2 ml', 2405], ['5 ml', 4295], ['8 ml', 6815]], 28),
-];
-export const DECANT_TEXT = 'Decant é uma porção do perfume original, tirada do frasco da marca e colocada num frasquinho com borrifador. Serve para conhecer o perfume antes de comprar o frasco inteiro ou para levar na bolsa.';

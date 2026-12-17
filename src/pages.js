@@ -47,7 +47,7 @@ export const searchForm = (q = '') => html`<form class="search" action="/busca" 
 
 export function layout({ title, description, path = '/', image, body, q = '', noindex = false, jsonld = [], bare = false, current = '' }) {
   const s = settings();
-  const full = title ? `${title} | ${s.store_name}` : `${s.store_name}: perfumes árabes, importados, de nicho e decants`;
+  const full = title ? `${title} | ${s.store_name}` : `${s.store_name}: perfumes árabes, importados e de nicho`;
   const desc = description || s.about;
   const cats = categories().filter((c) => c.n > 0);
   return '<!doctype html>' + html`<html lang="pt-BR"><head>
@@ -150,7 +150,7 @@ export function home() {
     body: html`
 <section class="hero"><div class="wrap hero-in">
   <div class="hero-text"><h1>${podium.length ? 'Os maiores descontos no pódio' : 'Perfumes originais com preço justo'}</h1>
-    <p>Perfumes árabes, importados e de nicho, decants e body splash. 100% originais, com envio para todo o Brasil.</p>
+    <p>Perfumes árabes, importados e de nicho, body splash e hidratantes. 100% originais, com envio para todo o Brasil.</p>
     ${cats.length > 0 && html`<a class="btn dark" href="${deals.length ? '/ofertas' : '/busca'}">${deals.length ? 'Ver todas as ofertas' : 'Ver produtos'}</a>`}</div>
   ${podium.length > 0 && html`<ol class="podium">${podium.map((p, i) => html`<li class="p${i + 1}">
     <a href="/p/${p.slug}"><span class="pod-pic"><img src="${p.images[0] ?? '/icone.svg'}" alt="" width="400" height="400"></span>
@@ -225,7 +225,7 @@ ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
 <form class="filters" method="get" data-filters>
   ${q && html`<input type="hidden" name="q" value="${q}">`}
   <label>Ordenar<select name="ordem">${Object.entries(SORT_NAMES).map(([k, v]) => html`<option value="${k}" ${f.sort === k && raw('selected')}>${v}</option>`)}</select></label>
-  ${!category && select('categoria', 'Categoria', f.category, categories().map((c) => [c.slug, c.name]))}
+  ${!category && select('categoria', 'Categoria', f.category, categories().filter((c) => c.n > 0).map((c) => [c.slug, c.name]))}
   ${!preset.brand && allBrands.length > 1 && select('marca', 'Marca', f.brand, allBrands.map((b) => [b, b]))}
   ${!preset.family && allFamilies.length > 1 && select('familia', 'Família olfativa', f.family, allFamilies.map((b) => [b, b]))}
   ${!preset.gender && select('genero', 'Para quem', f.gender, Object.values(GENDERS).map((g) => [g, g]), 'Todos')}
@@ -417,13 +417,12 @@ export function infoPage(slug) {
     'sobre': ['Quem somos', html`<p>${s.about}</p><p>Fale com a gente por ${contact}.</p>${socialButtons('dark')}`],
     'trocas-e-devolucoes': ['Trocas e devoluções', html`<h2>Desistência em 7 dias</h2><p>Você pode desistir da compra em até 7 dias corridos, contados do dia em que recebe o pedido, sem precisar explicar o motivo. É um direito garantido pelo artigo 49 do Código de Defesa do Consumidor. A loja paga o frete de volta e devolve tudo o que você pagou, inclusive o frete de entrega.</p>
       <h2>Como o produto deve voltar</h2><p>Perfume é um produto de uso pessoal. Por isso, pedimos que ele volte como chegou: sem uso, na caixa original e, nos frascos lacrados, com o plástico de fábrica. Ao receber, confira o lacre antes de abrir. Se ele chegar rompido, não abra e fale com a gente.</p>
-      <h2>Decants</h2><p>O decant é uma parte do perfume original, transferida pela loja para um frasco menor. Ele não tem caixa nem lacre do fabricante, e vale o mesmo direito de desistência.</p>
       <h2>Chegou quebrado, vazando ou diferente do pedido</h2><p>Avise o quanto antes, de preferência com fotos. Você escolhe entre receber outro igual, trocar por outro produto ou receber o dinheiro de volta, sem custo de frete.</p>
-      <h2>Defeito</h2><p>Para perfumes, body splash e decants, avise em até 30 dias. O prazo conta da entrega ou, se o problema não era visível, do dia em que apareceu.</p>
+      <h2>Defeito</h2><p>Para perfumes, body splash e hidratantes, avise em até 30 dias. O prazo conta da entrega ou, se o problema não era visível, do dia em que apareceu.</p>
       <h2>Como pedir</h2><p>Chame no ${contact} com o número do pedido. A loja envia as instruções e o código de postagem pago.</p>
       <h2>Quando o dinheiro volta</h2><ul><li><b>Pix:</b> devolvemos por Pix, na conta que fez o pagamento, em até 5 dias úteis depois de recebermos o produto.</li><li><b>Cartão:</b> pedimos o estorno ao PagBank no mesmo dia em que aprovamos a devolução. O valor aparece na fatura em até duas faturas, conforme o seu banco.</li></ul>`],
     'entrega-e-pagamento': ['Entrega e pagamento', html`<h2>Frete e prazo</h2><p>O prazo conta em dias úteis, depois da aprovação do pagamento.${s.free_shipping > 0 && ` O frete é grátis em compras a partir de ${brl(s.free_shipping)}.`}</p>
-      ${freteReady() ? html`<p>O frete é calculado na hora pelos Correios, a partir do seu CEP e do peso dos produtos. No carrinho e na finalização da compra você escolhe entre PAC, SEDEX e, para pacotes pequenos como os decants, Mini Envios, vendo o preço e o prazo de cada um.</p>` : html`<table><thead><tr><th>Região</th><th>Frete</th><th>Prazo</th></tr></thead><tbody>${Object.entries(names).map(([k, n]) => html`<tr><td>${n}</td><td>${s.shipping[k].price ? brl(s.shipping[k].price) : 'Grátis'}</td><td>até ${s.shipping[k].days} dias úteis</td></tr>`)}</tbody></table>`}
+      ${freteReady() ? html`<p>O frete é calculado na hora pelos Correios, a partir do seu CEP e do peso dos produtos. No carrinho e na finalização da compra você escolhe entre PAC, SEDEX e, para pacotes pequenos, Mini Envios, vendo o preço e o prazo de cada um.</p>` : html`<table><thead><tr><th>Região</th><th>Frete</th><th>Prazo</th></tr></thead><tbody>${Object.entries(names).map(([k, n]) => html`<tr><td>${n}</td><td>${s.shipping[k].price ? brl(s.shipping[k].price) : 'Grátis'}</td><td>até ${s.shipping[k].days} dias úteis</td></tr>`)}</tbody></table>`}
       <h2>Pix</h2><p>O QR Code vale por 30 minutos.${s.pix_discount > 0 && ` Pagando com Pix você tem ${s.pix_discount}% de desconto.`} Se o prazo passar, o pedido é cancelado e nada é cobrado.</p>
       <h2>Cartão</h2><p>O pagamento acontece no site do PagBank${s.installments_max > 1 && `, em até ${s.installments_max}x no crédito`}. O valor das parcelas e os juros, se houver, aparecem lá antes de você confirmar. A loja não recebe os dados do seu cartão.</p>`],
     'privacidade': ['Política de privacidade', html`<h2>Quem cuida dos seus dados</h2><p>${seller} é a responsável pelos dados tratados neste site. Fale sobre privacidade pelo ${contact}.</p>
@@ -436,7 +435,7 @@ export function infoPage(slug) {
       <h2>Seus direitos</h2><p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir para saber quais dados temos, corrigir, apagar ou receber uma cópia deles. Respondemos em até 15 dias. Você também pode reclamar na Autoridade Nacional de Proteção de Dados (ANPD).</p>
       <h2>Mudanças</h2><p>Se esta política mudar, a data abaixo é atualizada. Última atualização: ${LEGAL_UPDATED}.</p>`],
     'termos': ['Termos de uso', html`<h2>Quem vende</h2><p>Este site é operado por ${seller}${s.address && `, ${s.address}`}. Contato: ${contact}.</p>
-      <h2>Produtos</h2><p>Vendemos perfumes originais. As fotos são ilustrativas: a caixa e o frasco podem mudar conforme o lote do fabricante. Os decants são porções de perfume original, transferidas pela loja para frascos menores.</p>
+      <h2>Produtos</h2><p>Vendemos perfumes originais. As fotos são ilustrativas: a caixa e o frasco podem mudar conforme o lote do fabricante.</p>
       <h2>Preços</h2><p>Vale o preço mostrado ao fechar o pedido. O desconto do Pix vale só para pagamento com Pix. Se um preço aparecer com erro evidente (por exemplo, um perfume por R$ 1), a loja pode cancelar o pedido e devolver todo o valor pago.</p>
       <h2>Pagamento e reserva</h2><p>O pagamento é feito pelo PagBank, por Pix ou cartão. Os produtos ficam reservados enquanto o prazo de pagamento não vence (30 minutos no Pix e 60 minutos no cartão). Depois disso, o pedido é cancelado e nada é cobrado.</p>
       <h2>Pedidos e entrega</h2><p>O pedido é confirmado quando o pagamento é aprovado. O prazo de entrega conta em dias úteis a partir da aprovação. Se faltar um produto depois disso, você escolhe entre outro item ou o dinheiro de volta.</p>

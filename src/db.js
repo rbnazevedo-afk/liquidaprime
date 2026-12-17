@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { normalize, slugify } from './util.js';
-import { CATEGORIES, PERFUMES, DECANTS, DECANT_TEXT } from './catalogo.js';
+import { CATEGORIES, PERFUMES } from './catalogo.js';
 
 export const DATA_DIR = resolve(process.env.DATA_DIR || join(import.meta.dirname, '..', 'data'));
 export const UPLOAD_DIR = join(DATA_DIR, 'fotos');
@@ -105,7 +105,7 @@ export function tx(fn) {
 export const DEFAULTS = {
   store_name: 'LiquidaPrime',
   announcement: 'Perfumes 100% originais, com envio para todo o Brasil',
-  about: 'A LiquidaPrime é uma perfumaria online de produtos originais: perfumes árabes, importados, de nicho e decants. Estamos no mercado desde 2015, com CNPJ ativo e envio para todo o Brasil.',
+  about: 'A LiquidaPrime é uma perfumaria online de produtos originais: perfumes árabes, importados, de nicho e body splash. Estamos no mercado desde 2015, com CNPJ ativo e envio para todo o Brasil.',
   whatsapp: '5511959460333',
   email: '', legal_name: '', cnpj: '', address: '',
   instagram: 'https://www.instagram.com/liquidaprime.outlet/',
@@ -237,13 +237,7 @@ if (!get("SELECT 1 FROM settings WHERE key = 'catalogo_perfumaria'")) {
     CATEGORIES.forEach(([slug, name], i) => {
       if (!get('SELECT 1 FROM categories WHERE slug = ?', slug)) run('INSERT INTO categories (slug, name, position) VALUES (?, ?, ?)', slug, name, i);
     });
-    const byKey = Object.fromEntries(PERFUMES.map((p) => [p.key, p]));
-    const items = [...PERFUMES, ...DECANTS.map((d) => {
-      const base = byKey[d.decantOf];
-      return { ...base, ...d, cat: 'decants', name: `Decant ${base.name.replace(/ (Eau de (Parfum|Toilette)|Extrait de Parfum)$/, '')}`,
-        description: `${DECANT_TEXT}\n\n${base.description}` };
-    })];
-    items.forEach((p, n) => {
+    PERFUMES.forEach((p, n) => {
       const c = get('SELECT id, name FROM categories WHERE slug = ?', p.cat);
       const cheapest = p.variants.reduce((a, v) => (v.price < a.price ? v : a));
       const family = p.family.join(', ');
@@ -257,6 +251,19 @@ if (!get("SELECT 1 FROM settings WHERE key = 'catalogo_perfumaria'")) {
         id, v.label, v.stock, v.price, v.old, i));
     });
     run("INSERT INTO settings (key, value) VALUES ('catalogo_perfumaria', 'true')");
+  });
+  settingsCache = null;
+}
+// 17/12/2026: a loja deixou de vender decants. Os que já existem saem da vitrine (ficam no painel, desativados,
+// para não perder o histórico de pedidos) e a categoria some do menu. Roda uma vez só.
+if (!get("SELECT 1 FROM settings WHERE key = 'sem_decants'")) {
+  tx(() => {
+    const c = get("SELECT id FROM categories WHERE slug = 'decants'");
+    if (c) {
+      run('UPDATE products SET active = 0, featured = 0 WHERE category_id = ?', c.id);
+      if (!get('SELECT 1 FROM products WHERE category_id = ?', c.id)) run('DELETE FROM categories WHERE id = ?', c.id);
+    }
+    run("INSERT INTO settings (key, value) VALUES ('sem_decants', 'true')");
   });
   settingsCache = null;
 }

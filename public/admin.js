@@ -228,7 +228,7 @@ async function shrink(file) {
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Não foi possível preparar a foto.'))), 'image/webp', 0.85));
 }
 
-const PRESETS = { '100 ml': ['100 ml'], '30, 50 e 100 ml': ['30 ml', '50 ml', '100 ml'], 'Decant 2, 5 e 8 ml': ['2 ml', '5 ml', '8 ml'], 'Body splash 250 ml': ['250 ml'], 'Tamanho único': ['Único'] };
+const PRESETS = { '100 ml': ['100 ml'], '30, 50 e 100 ml': ['30 ml', '50 ml', '100 ml'], 'Body splash 250 ml': ['250 ml'], 'Tamanho único': ['Único'] };
 const FAMILIES = ['Amadeirado', 'Âmbar', 'Aquático', 'Aromático', 'Chipre', 'Cítrico', 'Especiado', 'Floral', 'Frutado', 'Gourmand'];
 function editor(main, cats, p) {
   const s = { images: [...(p?.images ?? [])], variants: (p?.variants ?? []).map((v) => ({ ...v, price: toInput(v.price), old_price: toInput(v.old_price), was: v.stock })) };
