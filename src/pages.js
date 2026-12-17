@@ -187,10 +187,10 @@ export function home() {
 ${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
 ${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 2 : 0)}</section>
 ${i === 0 && html`<section class="wrap facts"><ul>
-  <li>${icon('seal')}<span><b>Produtos originais</b> de marcas conhecidas</span></li>
-  <li>${icon('lock')}<span>${s.pix_discount > 0 ? html`<b>${s.pix_discount}% de desconto no Pix</b> ou cartão pelo PagBank` : html`<b>Pix ou cartão</b> pelo PagBank`}</span></li>
-  <li>${icon('back')}<span><b>7 dias para devolver</b> depois de receber</span></li>
-  <li>${icon('truck')}<span><b>Todo o Brasil</b>, com prazo calculado pelo CEP</span></li>
+  <li>${icon('seal')}<span><b>100% originais</b></span></li>
+  <li>${icon('trophy')}<span><b>Desde 2015</b>, com CNPJ ativo</span></li>
+  <li>${icon('lock')}<span>${s.pix_discount > 0 ? html`<b>${s.pix_discount}% de desconto</b> no Pix` : html`<b>Pix ou cartão</b> pelo PagBank`}</span></li>
+  <li>${icon('back')}<span><b>7 dias</b> para devolver</span></li>
 </ul></section>`}`)}
 ${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Escolha pela família olfativa</h2><a href="/familias">Ver todas</a></div><ul class="chips">${families().map((f) => html`<li><a href="/familia/${slugify(f.name)}">${f.name}</a></li>`)}</ul></section>
 <section class="wrap shelf"><div class="shelf-h"><h2>Marcas</h2><a href="/marcas">Ver todas</a></div><ul class="chips">${brands().map((b) => html`<li><a href="/marca/${slugify(b.name)}">${b.name}</a></li>`)}</ul></section>`}`,
@@ -291,8 +291,8 @@ ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
 </form>
 <div class="list-main">
 ${chips.length > 0 && html`<ul class="fchips" aria-label="Filtros escolhidos">${chips.map(([t, href]) => html`<li><a href="${href}" aria-label="Tirar filtro ${t}">${t} ${icon('close')}</a></li>`)}<li><a class="clear" href="${clearAll}">Limpar tudo</a></li></ul>`}
-${items.length ? grid(items, 4) : html`<div class="empty"><h2>${q ? `Não achamos "${q}"` : 'Nenhum perfume encontrado'}</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : q ? 'Confira se está escrito certo, veja as marcas ou pergunte no WhatsApp: pode haver perfumes que ainda não estão no site.' : 'Veja as marcas ou pergunte no WhatsApp.'}</p>
-  <p class="empty-acts"><a class="btn line" href="/marcas">Ver as marcas</a>${settings().whatsapp && html`<a class="btn dark" href="${waLink(q ? `Olá! Vocês têm ${q}?` : 'Olá! Procuro um perfume.')}" target="_blank" rel="noopener">Perguntar no WhatsApp</a>`}</p></div>
+${items.length ? grid(items, 4) : html`<div class="empty"><h2>${q ? `Não achamos "${q}"` : 'Nenhum perfume encontrado'}</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : q ? 'Confira a escrita ou fale no WhatsApp.' : 'Veja as marcas ou fale no WhatsApp.'}</p>
+  <p class="empty-acts"><a class="btn line" href="/marcas">Ver as marcas</a>${settings().whatsapp && html`<a class="btn dark" href="${waLink(q ? `Olá! Vocês têm ${q}?` : 'Olá! Procuro um perfume.')}" target="_blank" rel="noopener">Fale no WhatsApp</a>`}</p></div>
   ${!filtered && html`<section class="shelf"><div class="shelf-h"><h2>Mais vendidos</h2><a href="/mais-vendidos">Ver todos</a></div>${grid(listProducts({ sort: 'vendidos', limit: 4 }).items.filter((p) => p.stock))}</section>`}`}
 ${pages > 1 && html`<nav class="pages" aria-label="Páginas">${page > 1 && html`<a href="${link(page - 1)}">Anterior</a>`}<span>Página ${page} de ${pages}</span>${page < pages && html`<a href="${link(page + 1)}">Próxima</a>`}</nav>`}
 </div>
@@ -308,7 +308,7 @@ export function presetListing(url) {
   const g = path.match(/^\/(masculinos|femininos)$/);
   if (g) {
     const gender = GENDERS[g[1]];
-    return listing({ url, preset: { title: `Perfumes ${g[1]}`, gender, description: `Perfumes ${g[1]} originais na ${name}, incluindo os unissex.`, intro: 'Inclui os perfumes unissex, que combinam com qualquer pessoa.' } });
+    return listing({ url, preset: { title: `Perfumes ${g[1]}`, gender, description: `Perfumes ${g[1]} originais na ${name}, incluindo os unissex.`, intro: 'Inclui os unissex.' } });
   }
   let m = path.match(/^\/marca\/([a-z0-9-]+)$/);
   if (m) {
@@ -384,8 +384,7 @@ export function productPage(p) {
 </div>
 ${(p.notes || p.families.length > 0) && html`<section class="desc scent"><h2>Como é o cheiro</h2>
   ${p.families.length > 0 && html`<div class="fam-list">${p.families.map((f) => html`<a class="fam" href="/familia/${slugify(f)}"><b>${f}</b><span>${FAMILY_TEXT[f] ?? ''}</span></a>`)}</div>`}
-  ${p.notes && html`<p>As notas mudam com o tempo na pele: primeiro você sente as de saída, depois as de coração, e as de fundo ficam por mais horas.</p>
-  <dl class="pyramid">${[['topo', 'Notas de saída', 'os primeiros minutos'], ['coracao', 'Notas de coração', 'depois de meia hora'], ['fundo', 'Notas de fundo', 'o que fica por horas']]
+  ${p.notes && html`<dl class="pyramid">${[['topo', 'Notas de saída', 'os primeiros minutos'], ['coracao', 'Notas de coração', 'depois de meia hora'], ['fundo', 'Notas de fundo', 'o que fica por horas']]
     .filter(([k]) => p.notes[k]?.length).map(([k, t, when]) => html`<div><dt>${t} <small>${when}</small></dt><dd>${p.notes[k].join(', ')}</dd></div>`)}</dl>`}
 </section>`}
 ${p.description && html`<section class="desc"><h2>Sobre o produto</h2>${p.description.split(/\n{2,}/).map((t) => html`<p>${t.split('\n').flatMap((l, i) => i ? [raw('<br>'), l] : [l])}</p>`)}</section>`}
@@ -397,7 +396,7 @@ ${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`
 
 // ---------- Carrinho, finalização e favoritos ----------
 // Botão escondido: o navegador mostra quando a compra dá erro, para o cliente terminar pelo WhatsApp.
-const waHelp = () => settings().whatsapp && html`<a class="btn wa" data-wa-btn hidden href="${waLink('Olá! Tentei comprar pelo site e deu erro.')}" target="_blank" rel="noopener">${icon('whatsapp')} Finalizar pelo WhatsApp</a>`;
+const waHelp = () => settings().whatsapp && html`<a class="btn wa" data-wa-btn hidden href="${waLink('Olá! Tentei comprar pelo site e deu erro.')}" target="_blank" rel="noopener">${icon('whatsapp')} Compre pelo WhatsApp</a>`;
 
 export const cartPage = () => layout({ title: 'Carrinho', path: '/carrinho', noindex: true, body: html`<div class="wrap cart" data-cart><h1>Carrinho</h1>${waHelp()}<div data-cart-body><p class="loading">Carregando seu carrinho</p></div></div>` });
 
