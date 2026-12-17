@@ -50,7 +50,7 @@ Variáveis do serviço:
 | `TRUST_PROXY` | `x-real-ip` |
 | `PAGBANK_TOKEN` | do PagBank, digitado no painel da Railway |
 
-- A loja publicada começa sem produtos. Os de exemplo só existem no computador.
+- A loja já vem com 26 perfumes cadastrados (fotos, notas, preços por tamanho), também na versão publicada. O estoque deles é de mentira (5 por tamanho): ajuste no painel antes de vender. Desconto no Pix começa em 10% (painel, Configurações).
 - Todo outro endereço, como o `www`, leva para o de `BASE_URL`.
 - O código do primeiro acesso ao painel aparece nos registros (logs) da Railway.
 - Use apenas uma cópia da loja rodando por vez.

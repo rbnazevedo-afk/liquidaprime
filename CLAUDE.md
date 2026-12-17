@@ -1,6 +1,6 @@
 # LiquidaPrime: regras e guia do projeto
 
-Loja virtual de roupas, tênis e perfumes. O dono do projeto, Ruben, escreve em português
+Perfumaria online (desde 17/12/2026 só perfumes: árabes, importados, nicho, decants, body splash). O dono do projeto, Ruben, escreve em português
 e não é programador: responda em português simples, sem jargão.
 
 Este arquivo fica curto (no máximo 200 linhas). Detalhe longo vai em outro arquivo,
@@ -36,7 +36,7 @@ e aqui fica só a referência.
 
 - Node.js 24 ou mais novo (produção usa Node 26, ver `Dockerfile`).
 - Sem `PAGBANK_TOKEN` e fora de produção, a loja fica em modo de teste:
-  pagamentos simulados e produtos de exemplo.
+  pagamentos simulados.
 - Variáveis de ambiente: veja `.env.example`.
 
 ## Estrutura
@@ -48,10 +48,12 @@ e aqui fica só a referência.
 | `src/orders.js` | Carrinho, frete, cupons, pedidos, estoque, expiração |
 | `src/payments.js` | PagBank: Pix direto (QR na loja) e cartão via Checkout PagBank, assinatura do aviso |
 | `src/admin.js` | Painel: login, produtos, fotos, pedidos, cupons, configurações |
-| `src/db.js` | SQLite (`node:sqlite`): tabelas, configurações padrão, produtos de exemplo |
+| `src/db.js` | SQLite (`node:sqlite`): tabelas, configurações padrão, carga do catálogo inicial |
+| `src/catalogo.js` | Catálogo inicial de perfumes (preços de referência: The King of Parfums/Decants) |
+| `public/catalogo/` | Fotos dos frascos do catálogo inicial (imagens de divulgação das marcas, 800x800 webp) |
 | `src/util.js` | HTML seguro, dinheiro, CPF, CEP para estado/região, limite de tentativas |
 | `src/assets.js` | Arquivos de `public/` com versão no endereço (cache longo) e o CSS da vitrine embutido no HTML |
-| `src/illustrations.js` | Desenhos SVG dos produtos de exemplo |
+| `src/illustrations.js` | Desenhos SVG antigos de exemplo (não usados no catálogo atual) |
 | `public/` | CSS e JS do navegador (`loja.*` vitrine, `admin.*` painel) e `fontes/` (Sofia Sans, servida pela loja) |
 | `test/loja.test.js` | Testes de ponta a ponta com PagBank falso |
 | `LEIA-ME.md` | Manual para o Ruben: painel, PagBank, publicação, backup |
@@ -64,11 +66,18 @@ e aqui fica só a referência.
 - **Webhook:** `POST /webhooks/pagbank` (endereço enviado em cada cobrança), assinatura `x-authenticity-token` = SHA-256 de `token-corpo`.
   Ambiente de testes: `PAGBANK_SANDBOX=1`.
   Formato da API seguido pela documentação do PagBank; ainda falta conferir no sandbox (Pix em `charges[].payment_method`, QR em `qr_code.text`).
+- **Catálogo:** na 1ª vez que a loja liga (inclusive em produção), `db.js` apaga exemplos de roupas/tênis
+  e carrega `catalogo.js` uma vez só (marca `catalogo_perfumaria` nas configurações). Depois, tudo se edita no painel.
+  Estoque inicial é fictício (5 por tamanho, 10 nos decants): o Ruben ajusta antes de vender.
+- **Perfumes:** cada produto tem gênero (Unissex aparece em masculinos e femininos), famílias olfativas
+  (texto com vírgulas) e notas (JSON topo/coração/fundo). Cada tamanho pode ter preço próprio (`variants.price`);
+  com todos os tamanhos com preço, o preço do produto acompanha o mais barato ("a partir de").
+  Páginas: `/mais-vendidos` (ordem por `sold`), `/masculinos`, `/femininos`, `/marcas`, `/marca/<x>`, `/familias`, `/familia/<x>`.
 - **Estoque:** reservado ao criar o pedido; devolvido se o pedido expira
   (Pix 30 min, cartão 60 min) ou é cancelado.
 - **Frete:** tabela por região, calculada a partir do CEP (sem Correios).
 - **Produção** (`NODE_ENV=production`): exige `BASE_URL` com https, redireciona qualquer
-  outro endereço para ele, não cria produtos de exemplo e desliga o pagamento simulado.
+  outro endereço para ele e desliga o pagamento simulado.
 - **Velocidade no celular:** meta de abrir em até 2 s no 4G. O CSS da vitrine vai dentro do HTML
   (liberado na CSP por hash, calculado sozinho), fontes são da própria loja (sem Google Fonts),
   texto sai comprimido (brotli/gzip) e JS/CSS têm `?v=` para cache de um ano. Ao mudar `public/`, reinicie a loja.
@@ -86,6 +95,6 @@ e aqui fica só a referência.
 
 ## Pendências para vender
 
-Token do PagBank e compra real de teste (Pix e cartão), produtos reais,
+Token do PagBank e compra real de teste (Pix e cartão), estoque real dos perfumes,
 tabela de frete, dados da empresa (razão social, CNPJ, endereço, e-mail),
 revisão dos textos legais. A tela Resumo do painel mostra o que falta.
