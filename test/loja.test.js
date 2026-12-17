@@ -180,6 +180,18 @@ test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tam
   await demo.call(`/api/admin/produtos/${t.id}`, 'DELETE');
 });
 
+test('filtros no celular: botão Filtrar com contador e etiquetas que tiram um filtro só', async () => {
+  const plain = (await demo.call('/ofertas')).data;
+  assert.match(plain, /<details class="fbox" data-fbox>/);
+  assert.ok(!plain.includes('class="fchips"'), 'sem filtro escolhido, sem etiquetas');
+  const page = (await demo.call('/ofertas?genero=Feminino&de=100&ordem=menor')).data;
+  assert.match(page, /<b class="fcount">2<\/b>/, 'o botão mostra quantos filtros estão ligados');
+  assert.ok(page.includes('href="/ofertas?de=100&amp;ordem=menor" aria-label="Tirar filtro Feminino"'), 'tirar Feminino mantém o resto');
+  assert.ok(page.includes('href="/ofertas?genero=Feminino&amp;ordem=menor"'), 'tirar o preço mínimo mantém o resto');
+  assert.match(page, /Ver produtos/);
+  assert.match(page, /<input type="radio" name="genero" value="Feminino" checked><span>Feminino<\/span><small>\d+<\/small>/, 'cada opção mostra quantos perfumes tem');
+});
+
 test('busca ignora acentos e trata % como texto', async () => {
   assert.ok((await demo.call('/api/sugestoes?q=arabe')).data.length > 0);
   assert.ok((await demo.call('/api/sugestoes?q=BAUNÍLHA')).data.some((p) => p.name.startsWith('Asad')), 'acha pelas notas do perfume');

@@ -17,6 +17,8 @@ const I = {
   lock: '<rect x="4.500" y="10.500" width="15" height="10" rx="1.500"/><path d="M8 10.500V7a4 4 0 0 1 8 0v3.500"/>',
   back: '<path d="M4 9h11a5 5 0 0 1 0 10H8"/><path d="m8 5-4 4 4 4"/>',
   seal: '<path d="m12 2.500 2.600 2 3.300-.200.900 3.100 2.700 1.900-1.200 3.100 1.200 3.100-2.700 1.900-.900 3.100-3.300-.200-2.600 2-2.600-2-3.300.200-.900-3.100-2.700-1.900 1.200-3.100-1.200-3.100 2.700-1.900.900-3.100 3.300.200z"/><path d="m8.500 12 2.500 2.500 4.500-5"/>',
+  filter: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
   share: '<path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/>',
   whatsapp: '<path d="M12 2.500A9.400 9.400 0 0 0 3.900 16.700L2.500 21.500l4.900-1.300A9.500 9.500 0 1 0 12 2.500Zm0 1.800a7.700 7.700 0 1 1-4 14.300l-.350-.200-2.700.700.700-2.600-.230-.370A7.700 7.700 0 0 1 12 4.300Zm-3.200 3.600c-.200 0-.500.070-.750.350-.260.280-1 .970-1 2.370s1 2.750 1.170 2.940c.140.190 2 3.180 4.900 4.330 2.420.960 2.900.770 3.430.720.520-.050 1.690-.690 1.930-1.360.240-.670.240-1.240.170-1.360-.070-.120-.260-.190-.550-.330-.280-.140-1.690-.830-1.950-.930-.260-.100-.450-.140-.640.140-.190.290-.740.930-.900 1.120-.170.190-.330.210-.620.070-.280-.140-1.200-.440-2.290-1.410-.850-.760-1.420-1.690-1.590-1.980-.160-.280-.010-.440.130-.580.130-.130.280-.330.430-.500.140-.170.190-.290.280-.480.100-.190.050-.360-.020-.500-.070-.140-.640-1.550-.880-2.120-.230-.550-.470-.480-.640-.490z" fill="currentColor" stroke="none"/>',
   instagram: '<rect x="3.500" y="3.500" width="17" height="17" rx="4.500"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r=".9" fill="currentColor"/>',
@@ -215,27 +217,64 @@ export function listing({ url, category, offer, preset = {} }) {
     WHERE p.active = 1 AND v.stock > 0 AND (? = '' OR c.slug = ?) ORDER BY v.position, v.label LIMIT 40`, f.category ?? '', f.category ?? '').map((r) => r.label);
   const link = (n) => { const u = new URLSearchParams(sp); u.set('pagina', n); return `${url.pathname}?${u}`; };
   const filtered = f.size || f.min || f.max || (!offer && f.offer) || (!category && f.category) || (!preset.brand && f.brand) || (!preset.family && f.family) || (!preset.gender && f.gender);
-  const select = (name, label, value, options, all = 'Todas') => html`<label>${label}<select name="${name}"><option value="">${all}</option>${options.map(([v, t]) => html`<option value="${v}" ${value === v && raw('selected')}>${t}</option>`)}</select></label>`;
+  // Filtros escolhidos viram etiquetas com X: cada uma tira só aquele filtro (como na Sephora).
+  const without = (...keys) => { const u = new URLSearchParams(sp); keys.forEach((k) => u.delete(k)); u.delete('pagina'); const t = String(u); return t ? `${url.pathname}?${t}` : url.pathname; };
+  const clearAll = `${url.pathname}${q ? `?q=${encodeURIComponent(q)}` : ''}`;
+  const catName = !category && f.category && categories().find((c) => c.slug === f.category)?.name;
+  const chips = [
+    catName && [catName, without('categoria')],
+    !preset.gender && f.gender && [f.gender, without('genero')],
+    !preset.brand && f.brand && [f.brand, without('marca')],
+    !preset.family && f.family && [f.family, without('familia')],
+    f.size && [f.size, without('tamanho')],
+    f.min && [`De ${brl(f.min)}`, without('de')],
+    f.max && [`Até ${brl(f.max)}`, without('ate')],
+    !offer && f.offer && ['Só ofertas', without('oferta')],
+  ].filter(Boolean);
+  // Cada filtro é uma seção que abre e fecha (como na Sephora), com a quantidade de perfumes de cada opção.
+  const count = (extra) => listProducts({ ...f, ...extra, limit: 0 }).total;
+  const section = ([name, key], label, value, options, all = 'Todas') => {
+    const opts = options.map(([v, t]) => [v, t, count({ [key]: v })]).filter(([v, , n]) => n > 0 || v === value);
+    if (!opts.length) return '';
+    const chosen = opts.find(([v]) => v === value)?.[1];
+    return html`<details class="fsec" ${value && raw('open')}><summary>${label}${chosen && html`<small>${chosen}</small>`}</summary><div class="opts">
+      <label class="opt"><input type="radio" name="${name}" value="" ${!value && raw('checked')}><span>${all}</span></label>
+      ${opts.map(([v, t, n]) => html`<label class="opt"><input type="radio" name="${name}" value="${v}" ${value === v && raw('checked')}><span>${t}</span><small>${n}</small></label>`)}
+    </div></details>`;
+  };
+  const priceOpen = Boolean(f.min || f.max);
   return layout({
     title: page > 1 ? `${title}, página ${page}` : title, path: url.pathname, q, noindex: Boolean(q || filtered), current: category ? `/c/${category.slug}` : offer ? '/ofertas' : url.pathname,
     description: preset.description ?? (category && `${category.name} originais na ${settings().store_name}. Pague com Pix ou cartão e receba em todo o Brasil.`),
     body: html`<div class="wrap list">
 <div class="list-h"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
 ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
+<div class="list-body">
 <form class="filters" method="get" data-filters>
   ${q && html`<input type="hidden" name="q" value="${q}">`}
-  <label>Ordenar<select name="ordem">${Object.entries(SORT_NAMES).map(([k, v]) => html`<option value="${k}" ${f.sort === k && raw('selected')}>${v}</option>`)}</select></label>
-  ${!category && select('categoria', 'Categoria', f.category, categories().filter((c) => c.n > 0).map((c) => [c.slug, c.name]))}
-  ${!preset.brand && allBrands.length > 1 && select('marca', 'Marca', f.brand, allBrands.map((b) => [b, b]))}
-  ${!preset.family && allFamilies.length > 1 && select('familia', 'Família olfativa', f.family, allFamilies.map((b) => [b, b]))}
-  ${!preset.gender && select('genero', 'Para quem', f.gender, Object.values(GENDERS).map((g) => [g, g]), 'Todos')}
-  ${sizes.length > 0 && html`<label>Tamanho<select name="tamanho"><option value="">Todos</option>${sizes.map((l) => html`<option ${f.size === l && raw('selected')}>${l}</option>`)}</select></label>`}
-  <fieldset><legend>Preço</legend><input name="de" inputmode="decimal" placeholder="De" aria-label="Preço mínimo" value="${f.min ? f.min / 100 : ''}"><input name="ate" inputmode="decimal" placeholder="Até" aria-label="Preço máximo" value="${f.max ? f.max / 100 : ''}"></fieldset>
-  ${!offer && html`<label class="check"><input type="checkbox" name="oferta" value="1" ${f.offer && raw('checked')}> Só ofertas</label>`}
-  <button class="btn line">Filtrar</button>${filtered && html`<a href="${url.pathname}${q ? `?q=${encodeURIComponent(q)}` : ''}">Limpar filtros</a>`}
+  <label class="sort"><span>Ordenar por</span><select name="ordem">${Object.entries(SORT_NAMES).map(([k, v]) => html`<option value="${k}" ${f.sort === k && raw('selected')}>${v}</option>`)}</select></label>
+  <details class="fbox" data-fbox>
+    <summary>Filtros${chips.length > 0 && html` <b class="fcount">${chips.length}</b>`}</summary>
+    <div class="fsheet" role="group" aria-label="Filtros">
+      <div class="fsheet-h"><strong>Filtros</strong>${filtered && html`<a href="${clearAll}">Limpar tudo</a>`}<button type="button" data-fclose aria-label="Fechar filtros">${icon('close')}</button></div>
+      ${!category && section(['categoria', 'category'], 'Categoria', f.category, categories().filter((c) => c.n > 0).map((c) => [c.slug, c.name]))}
+      ${!preset.gender && section(['genero', 'gender'], 'Para quem', f.gender, Object.values(GENDERS).map((g) => [g, g]), 'Todos')}
+      ${!preset.brand && allBrands.length > 1 && section(['marca', 'brand'], 'Marca', f.brand, allBrands.map((b) => [b, b]))}
+      ${!preset.family && allFamilies.length > 1 && section(['familia', 'family'], 'Família olfativa', f.family, allFamilies.map((b) => [b, b]))}
+      ${sizes.length > 0 && section(['tamanho', 'size'], 'Tamanho', f.size, sizes.map((l) => [l, l]), 'Todos')}
+      <details class="fsec" ${priceOpen && raw('open')}><summary>Preço${priceOpen && html`<small>${[f.min && `de ${brl(f.min)}`, f.max && `até ${brl(f.max)}`].filter(Boolean).join(' ')}</small>`}</summary>
+        <div class="opts price-f"><input name="de" inputmode="decimal" placeholder="De R$" aria-label="Preço mínimo" value="${f.min ? f.min / 100 : ''}"><input name="ate" inputmode="decimal" placeholder="Até R$" aria-label="Preço máximo" value="${f.max ? f.max / 100 : ''}"><button class="btn line">Aplicar</button></div></details>
+      ${!offer && html`<details class="fsec" ${f.offer && raw('open')}><summary>Desconto</summary><div class="opts"><label class="opt"><input type="checkbox" name="oferta" value="1" ${f.offer && raw('checked')}><span>Só ofertas</span><small>${count({ offer: true })}</small></label></div></details>`}
+      <div class="fsheet-f"><button class="btn dark">Ver produtos</button></div>
+    </div>
+  </details>
 </form>
+<div class="list-main">
+${chips.length > 0 && html`<ul class="fchips" aria-label="Filtros escolhidos">${chips.map(([t, href]) => html`<li><a href="${href}" aria-label="Tirar filtro ${t}">${t} ${icon('close')}</a></li>`)}<li><a class="clear" href="${clearAll}">Limpar tudo</a></li></ul>`}
 ${items.length ? grid(items, 4) : html`<div class="empty"><h2>Nenhum produto encontrado</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : 'Tente outra palavra ou pergunte no WhatsApp: pode haver perfumes que ainda não estão no site.'}</p><a class="btn dark" href="${waLink(q ? `Olá! Vocês têm ${q}?` : 'Olá! Procuro um perfume.')}" target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>`}
 ${pages > 1 && html`<nav class="pages" aria-label="Páginas">${page > 1 && html`<a href="${link(page - 1)}">Anterior</a>`}<span>Página ${page} de ${pages}</span>${page < pages && html`<a href="${link(page + 1)}">Próxima</a>`}</nav>`}
+</div>
+</div>
 </div>` });
 }
 
