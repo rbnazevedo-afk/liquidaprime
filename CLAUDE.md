@@ -92,9 +92,12 @@ e aqui fica só a referência.
 - **E-mail (desde 17/12/2026):** Brevo (`BREVO_API_KEY`, remetente `EMAIL_FROM`), sai quando o pedido vira pago e quando é marcado como enviado. Falha vira alerta no painel. WhatsApp não é automático (API paga): só botão wa.me com o número do pedido.
 - Limites atuais (sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.
 
-## Publicação (decidido, ainda não feito)
+## Publicação (no ar desde 17/12/2026)
 
-- Domínio `liquidaprime.com.br`, hospedagem Railway (plano Hobby, volume em `/data`).
+- https://www.liquidaprime.com.br (a raiz redireciona para o www). Hospedagem Railway (plano Hobby, região US East, volume em `/data`),
+  serviço ligado ao `main`: **cada merge no main publica e reinicia a loja** (alguns segundos fora do ar).
+- O código de primeiro acesso ao painel só aparece no log do deploy e muda a cada reinício (senha do painel criada em 17/12).
+- Hobby não faz backup do volume: o Ruben baixa a cópia pelo botão do Resumo do painel (`src/backup.js`).
 - O `Dockerfile` exige o volume montado em `/data` (`REQUIRE_VOLUME=1`).
 - Variáveis na Railway: `BASE_URL`, `TRUST_PROXY=x-real-ip`, `PAGBANK_TOKEN`, `SUPERFRETE_TOKEN`, `BREVO_API_KEY`.
 - O DNS do registro.br não aceita CNAME na raiz: usar DNS da Cloudflare (só DNS, nuvem cinza)
