@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { join, extname } from 'node:path';
 import { all, get, run, settings, categories, listProducts, productBy, UPLOAD_DIR } from './db.js';
 import { UserError, rateLimit, normalize } from './util.js';
@@ -8,6 +9,7 @@ import { quote, createOrder, shippingFor, orderByToken, itemsOf, markPaid, syncO
 import { simulated, paymentsReady, validSignature, BASE_URL, PRODUCTION } from './payments.js';
 import { adminRoutes, isAdmin, announceSetup, cleanPhotos } from './admin.js';
 import { illustration } from './illustrations.js';
+import { staticFile, asset, STORE_CSS_HASH, FONTS } from './assets.js';
 
 if (PRODUCTION && !BASE_URL.startsWith('https://')) {
   console.error('Em produção, BASE_URL precisa ser o endereço https da loja. Confira o arquivo .env.');
@@ -15,18 +17,30 @@ if (PRODUCTION && !BASE_URL.startsWith('https://')) {
 }
 
 const BASE_HOST = BASE_URL ? new URL(BASE_URL).host : '';
-const PUBLIC_DIR = join(import.meta.dirname, '..', 'public');
-const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png' };
-const STATIC = new Set(['/loja.css', '/loja.js', '/admin.css', '/admin.js', '/icone.svg']);
+const TYPES = { '.woff2': 'font/woff2', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
 const SECURITY = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  'Content-Security-Policy': `default-src 'self'; script-src 'self'; style-src 'self' ${STORE_CSS_HASH}; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   ...(BASE_URL.startsWith('https://') && { 'Strict-Transport-Security': 'max-age=31536000' }),
 };
 
-const page = (res, body, status = 200, headers = {}) => { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...headers }); res.end(body); };
+// Texto (HTML, CSS, JS, SVG) vai comprimido quando o navegador aceita: bem menos dados no 4G.
+function send(res, status, headers, body) {
+  const accept = String(res.req.headers['accept-encoding'] ?? '');
+  const type = String(headers['Content-Type'] ?? '');
+  let encoding;
+  if (body.length > 1024 && /^(text\/|image\/svg|application\/(json|xml))/.test(type)) {
+    if (/\bbr\b/.test(accept)) { body = brotliCompressSync(body, { params: { [zlib.BROTLI_PARAM_QUALITY]: 5 } }); encoding = 'br'; }
+    else if (/\bgzip\b/.test(accept)) { body = gzipSync(body); encoding = 'gzip'; }
+    headers = { ...headers, Vary: 'Accept-Encoding', ...(encoding && { 'Content-Encoding': encoding }) };
+  }
+  res.writeHead(status, { ...headers, 'Content-Length': Buffer.byteLength(body) });
+  res.end(res.req.method === 'HEAD' ? undefined : body);
+}
+
+const page = (res, body, status = 200, headers = {}) => send(res, status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...headers }, body);
 const json = (res, data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); };
 const redirect = (res, to) => { res.writeHead(303, { Location: to }); res.end(); };
 const notFound = (res) => page(res, pages.messagePage('Página não encontrada', 'O endereço pode ter mudado ou o produto saiu da loja.'), 404);
@@ -130,8 +144,7 @@ async function handleApi(ctx, routes, admin) {
 async function serveFile(res, path, cache) {
   try {
     const data = await readFile(path);
-    res.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream', 'Cache-Control': cache });
-    res.end(data);
+    send(res, 200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream', 'Cache-Control': cache }, data);
   } catch { notFound(res); }
 }
 
@@ -183,14 +196,18 @@ async function handle(req, res) {
 
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
 
-  if (STATIC.has(path)) return serveFile(res, join(PUBLIC_DIR, path.slice(1)), 'no-cache');
+  const file = staticFile(path);
+  if (file) {
+    // Com a versão certa no endereço (?v=...), o navegador guarda por um ano; sem ela, confere sempre.
+    const fixed = url.searchParams.get('v') === file.version || FONTS.includes(path);
+    return send(res, 200, { 'Content-Type': TYPES[extname(path)], 'Cache-Control': fixed ? 'public, max-age=31536000, immutable' : 'no-cache' }, file.data);
+  }
   let m;
   if ((m = path.match(/^\/fotos\/([a-f0-9]{32}\.(?:webp|jpg|png))$/))) return serveFile(res, join(UPLOAD_DIR, m[1]), 'public, max-age=31536000, immutable');
   if ((m = path.match(/^\/exemplo\/([a-z]+)-([0-9a-f]{6})\.svg$/))) {
     const svg = illustration(m[1], m[2]);
     if (!svg) return notFound(res);
-    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600' });
-    return res.end(svg);
+    return send(res, 200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600' }, svg);
   }
 
   if (path === '/') return page(res, pages.home());
@@ -225,8 +242,7 @@ async function handle(req, res) {
 
 const serveAdmin = (res) => page(res, `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Painel da loja</title><link rel="icon" href="/icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;700&family=Sofia+Sans+Extra+Condensed:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="/admin.css"><script src="/admin.js" defer></script></head><body><div id="app"></div><div class="toast" role="status" aria-live="polite"></div></body></html>`);
+<link rel="stylesheet" href="${asset('/admin.css')}"><script src="${asset('/admin.js')}" defer></script></head><body><div id="app"></div><div class="toast" role="status" aria-live="polite"></div></body></html>`);
 
 const server = createServer((req, res) => {
   handle(req, res).catch((e) => {

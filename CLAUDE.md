@@ -50,8 +50,9 @@ e aqui fica só a referência.
 | `src/admin.js` | Painel: login, produtos, fotos, pedidos, cupons, configurações |
 | `src/db.js` | SQLite (`node:sqlite`): tabelas, configurações padrão, produtos de exemplo |
 | `src/util.js` | HTML seguro, dinheiro, CPF, CEP para estado/região, limite de tentativas |
+| `src/assets.js` | Arquivos de `public/` com versão no endereço (cache longo) e o CSS da vitrine embutido no HTML |
 | `src/illustrations.js` | Desenhos SVG dos produtos de exemplo |
-| `public/` | CSS e JS do navegador (`loja.*` vitrine, `admin.*` painel) |
+| `public/` | CSS e JS do navegador (`loja.*` vitrine, `admin.*` painel) e `fontes/` (Sofia Sans, servida pela loja) |
 | `test/loja.test.js` | Testes de ponta a ponta com Mercado Pago falso |
 | `LEIA-ME.md` | Manual para o Ruben: painel, Mercado Pago, publicação, backup |
 
@@ -66,6 +67,9 @@ e aqui fica só a referência.
 - **Frete:** tabela por região, calculada a partir do CEP (sem Correios).
 - **Produção** (`NODE_ENV=production`): exige `BASE_URL` com https, redireciona qualquer
   outro endereço para ele, não cria produtos de exemplo e desliga o pagamento simulado.
+- **Velocidade no celular:** meta de abrir em até 2 s no 4G. O CSS da vitrine vai dentro do HTML
+  (liberado na CSP por hash, calculado sozinho), fontes são da própria loja (sem Google Fonts),
+  texto sai comprimido (brotli/gzip) e JS/CSS têm `?v=` para cache de um ano. Ao mudar `public/`, reinicie a loja.
 - **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck).
 - Limites atuais (sem e-mail, sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.
 
