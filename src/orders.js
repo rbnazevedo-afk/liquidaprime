@@ -13,6 +13,10 @@ export const STATUS = {
 const MAX_QTY = 10;
 const PIX_MINUTES = 30;
 const CARD_MINUTES = 60;
+// Pedido do robô de QA diário (qa/qa-diario.mjs): vai até o QR do Pix sem pagar, some do painel
+// e das vendas, e é cancelado em 2 minutos, devolvendo o estoque.
+export const QA_EMAIL = 'qa@liquidaprime.com.br';
+const QA_MINUTES = 2;
 
 // Frete: SuperFrete quando configurado (a pessoa escolhe PAC, SEDEX ou Mini Envios);
 // senão, a tabela fixa por região do painel. items: [{ label, qty }].
@@ -108,6 +112,7 @@ export async function createOrder(body) {
   // O frete é consultado antes (pode ir ao SuperFrete); o resto é recalculado dentro da transação.
   const shipping = (await quote({ items: body.items, cep: c.cep, coupon: body.coupon, method, ship: body.ship })).shipping;
   if (!shipping) throw new UserError('Confira o CEP: não conseguimos calcular o frete.');
+  const qa = c.email === QA_EMAIL ? 1 : 0;
   const order = tx(() => {
     const q = build({ items: body.items, coupon: body.coupon, method }, shipping);
     if (!q.lines.length) throw new UserError('Seu carrinho está vazio.');
@@ -122,11 +127,11 @@ export async function createOrder(body) {
     const now = Date.now();
     const address = { cep: c.cep, street: c.street, number: c.number, complement: c.complement, district: c.district, city: c.city, uf: q.shipping.uf };
     const { lastInsertRowid: id } = run(`INSERT INTO orders
-      (code, token, status, method, name, email, phone, cpf, address, subtotal, discount, shipping, total, shipping_days, shipping_service, coupon, created, expires)
-      VALUES (?, ?, 'pendente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (code, token, status, method, name, email, phone, cpf, address, subtotal, discount, shipping, total, shipping_days, shipping_service, coupon, created, expires, qa)
+      VALUES (?, ?, 'pendente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       newCode(), randomBytes(24).toString('base64url'), method, c.name, c.email, c.phone, c.cpf, JSON.stringify(address),
       q.subtotal, q.couponValue + q.pixValue, q.shipping.price, q.total, q.shipping.days, q.shipping.name ?? '', q.coupon?.code ?? null,
-      now, now + (method === 'pix' ? PIX_MINUTES : CARD_MINUTES) * 60_000);
+      now, now + (qa ? QA_MINUTES : method === 'pix' ? PIX_MINUTES : CARD_MINUTES) * 60_000, qa);
     for (const l of q.lines) {
       const r = run('UPDATE variants SET stock = stock - ? WHERE id = ? AND stock >= ?', l.qty, l.variant_id, l.qty);
       if (r.changes !== 1) throw new UserError(`"${l.name}" acabou de esgotar.`, 409);
@@ -180,7 +185,7 @@ export function markPaid(id, paymentId) {
       run('UPDATE orders SET stock_held = ? WHERE id = ?', ok ? 1 : 0, id);
       alert = ok ? 'Pago depois do prazo. O estoque foi reservado de novo.' : 'Pago depois do prazo e SEM estoque. Combine troca ou reembolso com o cliente.';
     }
-    run("UPDATE orders SET status = 'pago', paid_at = ?, payment_id = COALESCE(?, payment_id), alert = ? WHERE id = ?", Date.now(), paymentId ?? null, alert, id);
+    run("UPDATE orders SET status = 'pago', qa = 0, paid_at = ?, payment_id = COALESCE(?, payment_id), alert = ? WHERE id = ?", Date.now(), paymentId ?? null, alert, id);
     for (const i of itemsOf(id)) run('UPDATE products SET sold = sold + ? WHERE id = ?', i.qty, i.product_id);
     return true;
   });
@@ -225,7 +230,8 @@ export async function paymentNotice(pagbankOrderId) {
 // Cancela pedidos vencidos e devolve o estoque, depois de confirmar que ninguém pagou.
 export async function expireOrders() {
   const grace = 10 * 60_000;
-  for (const o of all("SELECT * FROM orders WHERE status = 'pendente' AND expires < ? LIMIT 50", Date.now() - grace)) {
+  // Pedidos do QA não esperam a folga: saem assim que vencem.
+  for (const o of all("SELECT * FROM orders WHERE status = 'pendente' AND expires < (CASE WHEN qa = 1 THEN ? ELSE ? END) LIMIT 50", Date.now(), Date.now() - grace)) {
     try {
       const payments = await syncOrder(o);
       const inReview = payments?.some((p) => p.status === 'review');
