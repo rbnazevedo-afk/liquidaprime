@@ -85,6 +85,11 @@ async function overview(main) {
   <button data-go="pedidos" data-arg="pago"><strong>${r.to_ship}</strong><span>para enviar</span></button><button data-go="pedidos" data-arg="pendente"><strong>${r.waiting}</strong><span>aguardando pagamento</span></button><button data-go="avaliacoes"><strong>${r.reviews}</strong><span>avaliações para aprovar</span></button></div>
   <div class="cols"><section><h2>${left ? 'Antes de vender de verdade' : 'Tudo pronto para vender'}</h2><ul class="todo">${r.checklist.map((c) => `<li class="${c.ok ? 'ok' : ''}"><i aria-hidden="true">${c.ok ? '✓' : '○'}</i><span>${esc(c.text)}${c.ok ? ' (feito)' : ''}${!c.ok && c.help ? `<small class="hint">${esc(c.help)}</small>` : ''}</span>${!c.ok && c.tab ? `<button class="btn sm" data-go="${c.tab}">Abrir</button>` : ''}</li>`).join('')}</ul></section>
   <section><h2>Estoque baixo</h2>${r.low.length ? `<ul class="rows">${r.low.map((l) => `<li><button class="name" data-edit="${l.id}">${esc(l.name)}, ${esc(l.label)}</button><span class="${l.stock ? '' : 'zero'}">${l.stock ? `${l.stock} un.` : 'Esgotado'}</span></li>`).join('')}</ul>` : '<p class="empty">Nenhum produto com 2 unidades ou menos.</p>'}</section></div>
+  <section class="backup access"><h2>Acessos ao painel</h2>
+  ${r.access.refused_24h ? `<p class="warn"><b>${r.access.refused_24h} ${r.access.refused_24h > 1 ? 'tentativas recusadas' : 'tentativa recusada'} nas últimas 24 horas.</b> Se não foi você, troque a senha em Configurações e clique em "Sair de todos os aparelhos".</p>` : ''}
+  ${r.access.recent.length ? `<ul class="rows">${r.access.recent.map((a) => `<li class="${a.ok ? '' : 'refused'}"><span>${esc(date(a.at))} · ${esc(a.event)}</span><small class="hint">${esc(a.device)} · IP ${esc(a.ip)}</small></li>`).join('')}</ul>` : '<p class="empty">Nenhum acesso registrado ainda.</p>'}
+  <small class="hint">Não reconhece um acesso? Saia de todos os aparelhos e troque a senha.</small>
+  <button class="btn" data-out-all>Sair de todos os aparelhos</button></section>
   <section class="backup"><h2>Cópia de segurança</h2>
   <p>${r.last_backup ? `Última cópia baixada em ${esc(date(r.last_backup))}.` : 'Nenhuma cópia baixada ainda.'}${!r.last_backup || Date.now() - r.last_backup > 7 * 86_400_000 ? ' <b>Baixe uma agora.</b>' : ''}
   <small class="hint">Um arquivo .zip com produtos, pedidos, clientes, cupons, configurações e fotos. Baixe uma vez por semana e guarde no computador, em lugar seguro.</small></p>
@@ -98,6 +103,7 @@ async function overview(main) {
     if (d.edit) { go('produtos', Number(d.edit)); }
     if (d.ok) { await api(`pedidos/${d.ok}/ok`, 'POST', {}); go('resumo'); }
     if ('backup' in d) await downloadBackup(e.target.closest('button'));
+    if ('outAll' in d && confirm('Sair do painel em todos os aparelhos, inclusive neste?')) { await api('sair-de-todos', 'POST', {}); login(); }
     if ('homolog' in d) await downloadFile(e.target.closest('button'), '/api/admin/homologacao', 'Gerar arquivo para homologação', 'Arquivo baixado. Anexe no formulário de homologação do PagBank.');
   }));
 }

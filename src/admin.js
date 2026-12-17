@@ -35,6 +35,19 @@ function openSession(res) {
   run('INSERT INTO sessions (hash, expires) VALUES (?, ?)', sha(t), Date.now() + SESSION_MS);
   res.setHeader('Set-Cookie', setCookie(t, SESSION_MS / 1000));
 }
+// Registro de acessos ao painel: o lojista vê no Resumo quem entrou, de onde, e as tentativas recusadas.
+function device(ua) {
+  const s = String(ua ?? '');
+  const os = /Android/.test(s) ? 'Android' : /iPhone|iPad/.test(s) ? 'iPhone' : /Windows/.test(s) ? 'Windows' : /Mac OS/.test(s) ? 'Mac' : /Linux/.test(s) ? 'Linux' : '';
+  const app = /Edg\//.test(s) ? 'Edge' : /OPR\//.test(s) ? 'Opera' : /Firefox\//.test(s) ? 'Firefox' : /Chrome\//.test(s) ? 'Chrome' : /Safari\//.test(s) ? 'Safari' : '';
+  return [app, os].filter(Boolean).join(' no ') || s.slice(0, 40) || 'desconhecido';
+}
+function logAccess(ctx, event, ok = true) {
+  run('INSERT INTO admin_log (at, ip, device, event, ok) VALUES (?, ?, ?, ?, ?)', Date.now(), String(ctx.ip ?? '').slice(0, 64), device(ctx.req?.headers['user-agent']), event, ok ? 1 : 0);
+  run('DELETE FROM admin_log WHERE id <= (SELECT MAX(id) - 500 FROM admin_log)');
+  if (!ok) console.warn(`[painel] ${event}: IP ${ctx.ip}`);
+}
+
 function setPassword(password) {
   if (String(password ?? '').length < 10) throw new UserError('Use uma senha com pelo menos 10 caracteres.');
   const salt = randomBytes(16).toString('hex');
@@ -197,6 +210,10 @@ function overview() {
     reviews: get('SELECT COUNT(*) AS n FROM reviews WHERE approved = 0').n,
     alerts: all("SELECT id, code, alert FROM orders WHERE alert <> '' ORDER BY id DESC LIMIT 10"),
     last_backup: s.last_backup,
+    access: {
+      recent: all('SELECT at, ip, device, event, ok FROM admin_log ORDER BY id DESC LIMIT 8'),
+      refused_24h: get('SELECT COUNT(*) AS n FROM admin_log WHERE ok = 0 AND at > ?', Date.now() - 86_400_000).n,
+    },
     homolog_ready: homologReady,
     low: all(`SELECT p.id, p.name, v.label, v.stock FROM variants v JOIN products p ON p.id = v.product_id
       WHERE p.active = 1 AND v.stock <= 2 ORDER BY v.stock, p.name LIMIT 12`),
@@ -235,22 +252,26 @@ export async function cleanPhotos() {
 // [método, caminho, função, pública?]
 export const adminRoutes = [
   ['GET', /^\/api\/admin\/estado$/, ({ req }) => ({ setup: !get('SELECT 1 FROM admin'), logged: isAdmin(req) }), true],
-  ['POST', /^\/api\/admin\/criar$/, ({ body, res, ip }) => {
+  ['POST', /^\/api\/admin\/criar$/, (ctx) => {
+    const { body, res, ip } = ctx;
     rateLimit(`setup:${ip}`, 8, 15 * 60_000);
     rateLimit('setup', 50, 15 * 60_000);
     if (get('SELECT 1 FROM admin') || !setupCode) throw new UserError('O painel já tem senha. Entre com ela.', 409);
-    if (digits(body.code) !== setupCode) throw new UserError('Código incorreto. Ele aparece na janela preta do servidor.', 403);
+    if (digits(body.code) !== setupCode) { logAccess(ctx, 'Código de primeiro acesso errado', false); throw new UserError('Código incorreto. Ele aparece na janela preta do servidor.', 403); }
     setPassword(body.password);
     setupCode = null;
     openSession(res);
+    logAccess(ctx, 'Senha do painel criada');
     return { ok: true };
   }, true],
-  ['POST', /^\/api\/admin\/entrar$/, ({ body, res, ip }) => {
+  ['POST', /^\/api\/admin\/entrar$/, (ctx) => {
+    const { body, res, ip } = ctx;
     rateLimit(`login:${ip}`, 8, 15 * 60_000);
     // Limite geral: barra quem tenta de muitos endereços ao mesmo tempo.
     rateLimit('login', 60, 15 * 60_000);
-    if (!checkPassword(body.password)) throw new UserError('Senha incorreta.', 403);
+    if (!checkPassword(body.password)) { logAccess(ctx, 'Senha errada', false); throw new UserError('Senha incorreta.', 403); }
     openSession(res);
+    logAccess(ctx, 'Entrou no painel');
     return { ok: true };
   }, true],
   ['POST', /^\/api\/admin\/sair$/, ({ req, res }) => {
@@ -258,20 +279,31 @@ export const adminRoutes = [
     res.setHeader('Set-Cookie', setCookie('', 0));
     return { ok: true };
   }],
-  ['POST', /^\/api\/admin\/senha$/, ({ body, res, ip }) => {
+  // Para quando o lojista desconfia de um acesso: derruba todas as sessões, inclusive a atual.
+  ['POST', /^\/api\/admin\/sair-de-todos$/, (ctx) => {
+    run('DELETE FROM sessions');
+    ctx.res.setHeader('Set-Cookie', setCookie('', 0));
+    logAccess(ctx, 'Saiu de todos os aparelhos');
+    return { ok: true };
+  }],
+  ['POST', /^\/api\/admin\/senha$/, (ctx) => {
+    const { body, res, ip } = ctx;
     rateLimit(`login:${ip}`, 8, 15 * 60_000);
     rateLimit('login', 60, 15 * 60_000);
-    if (!checkPassword(body.current)) throw new UserError('A senha atual está incorreta.', 403);
+    if (!checkPassword(body.current)) { logAccess(ctx, 'Senha atual errada ao trocar a senha', false); throw new UserError('A senha atual está incorreta.', 403); }
     setPassword(body.password);
     run('DELETE FROM sessions');
     openSession(res);
+    logAccess(ctx, 'Senha trocada');
     return { ok: true };
   }],
 
   ['GET', /^\/api\/admin\/resumo$/, overview],
   // Baixa o .zip com banco e fotos (a resposta sai daqui mesmo, não em JSON).
-  ['GET', /^\/api\/admin\/backup$/, async ({ res }) => {
+  ['GET', /^\/api\/admin\/backup$/, async (ctx) => {
+    const { res } = ctx;
     const data = await backupZip();
+    logAccess(ctx, 'Baixou a cópia de segurança');
     const day = new Date().toISOString().slice(0, 10);
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': data.length, 'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="liquidaprime-backup-${day}.zip"` });

@@ -218,6 +218,21 @@ test('painel exige sessão e recusa pedidos vindos de outro site', async () => {
   assert.equal((await live.call('/api/admin/config', 'PUT', {}, { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
 });
 
+test('painel registra acessos e tentativas recusadas, e sai de todos os aparelhos', async () => {
+  const shop = await startShop();
+  await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD });
+  shop.logout();
+  assert.equal((await shop.call('/api/admin/entrar', 'POST', { password: 'errada-errada' }, { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0' })).status, 403);
+  assert.equal((await shop.call('/api/admin/entrar', 'POST', { password: PASSWORD })).status, 200);
+  const { access } = (await shop.call('/api/admin/resumo')).data;
+  assert.equal(access.refused_24h, 1);
+  assert.deepEqual(access.recent.map((a) => [a.event, a.ok]), [['Entrou no painel', 1], ['Senha errada', 0], ['Senha do painel criada', 1]]);
+  assert.equal(access.recent[1].device, 'Chrome no Windows');
+  assert.ok(shop.log().includes('[painel] Senha errada'), 'tentativa recusada aparece no log da hospedagem');
+  assert.equal((await shop.call('/api/admin/sair-de-todos', 'POST', {})).status, 200);
+  assert.equal((await shop.call('/api/admin/resumo')).status, 401);
+});
+
 test('Pix: reserva estoque, confirma pelo aviso assinado e não confirma duas vezes', async () => {
   const before = await stock();
   const r = await buy({ expected_total: 10990 });

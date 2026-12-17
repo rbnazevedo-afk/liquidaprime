@@ -101,3 +101,5 @@ td img { width: 3.5rem; height: 3.5rem; object-fit: contain; background: var(--m
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .backup { margin-top: 2.5rem; max-width: 40rem; } .backup p { margin: .5rem 0 1rem; }
+.access .rows { margin: .5rem 0 1rem; } .access .rows li { flex-wrap: wrap; gap: .25rem 1rem; } .access .rows li.refused span { color: var(--red); font-weight: 700; }
+.access .warn { padding: .75rem 1rem; border-left: 4px solid var(--red); background: #fff4f4; }

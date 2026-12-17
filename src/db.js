@@ -65,6 +65,9 @@ CREATE TABLE IF NOT EXISTS reviews (
   rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5), text TEXT NOT NULL DEFAULT '',
   approved INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, UNIQUE (order_id, product_id)
 );
+CREATE TABLE IF NOT EXISTS admin_log (
+  id INTEGER PRIMARY KEY, at INTEGER NOT NULL, ip TEXT NOT NULL, device TEXT NOT NULL, event TEXT NOT NULL, ok INTEGER NOT NULL
+);
 `);
 
 // Colunas novas da perfumaria, acrescentadas sem perder os dados de quem já usa a loja.
