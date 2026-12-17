@@ -161,7 +161,7 @@ function overview() {
     low: all(`SELECT p.id, p.name, v.label, v.stock FROM variants v JOIN products p ON p.id = v.product_id
       WHERE p.active = 1 AND v.stock <= 2 ORDER BY v.stock, p.name LIMIT 12`),
     checklist: [
-      { ok: paymentsReady, text: 'Conectar a conta do Mercado Pago', help: 'Preencha MP_ACCESS_TOKEN no arquivo .env. O passo a passo está no LEIA-ME.' },
+      { ok: paymentsReady, text: 'Conectar a conta do PagBank', help: 'Preencha PAGBANK_TOKEN no arquivo .env ou na hospedagem. O passo a passo está no LEIA-ME.' },
       { ok: !get('SELECT 1 FROM products WHERE example = 1'), text: 'Trocar os produtos de exemplo pelos reais', tab: 'produtos' },
       { ok: Boolean(s.cnpj && s.legal_name && s.address && s.email), text: 'Informar razão social, CNPJ, endereço e e-mail', help: 'A lei do comércio eletrônico exige esses dados no site.', tab: 'config' },
       { ok: Boolean(s.shipping_reviewed), text: 'Conferir o valor e o prazo do frete por região', help: 'Os valores atuais são só um exemplo.', tab: 'config' },
@@ -297,8 +297,8 @@ export const adminRoutes = [
       case 'aprovar': need('pendente', 'cancelado'); markPaid(o.id); break;
       case 'ok': run("UPDATE orders SET alert = '' WHERE id = ?", o.id); break;
       case 'conferir':
-        if (!paymentsReady) throw new UserError('O Mercado Pago ainda não está conectado.');
-        try { await syncOrder(o); } catch (e) { console.error('[conferir]', e.message); throw new UserError('O Mercado Pago não respondeu. Tente de novo em instantes.', 502); }
+        if (!paymentsReady) throw new UserError('O PagBank ainda não está conectado.');
+        try { await syncOrder(o); } catch (e) { console.error('[conferir]', e.message); throw new UserError('O PagBank não respondeu. Tente de novo em instantes.', 502); }
         break;
     }
     return orderView(orderOr404(o.id));
