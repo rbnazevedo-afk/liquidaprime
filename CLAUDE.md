@@ -61,6 +61,7 @@ e aqui fica só a referência.
 | `public/` | CSS e JS do navegador (`loja.*` vitrine, `admin.*` painel), `fontes/` (Sofia Sans, servida pela loja) e o logo oficial (`logo-topo.webp` no topo, `logo.webp` no rodapé, `logo-compartilhar.jpg` para WhatsApp/redes, `icone.png` na aba) |
 | `test/loja.test.js` | Testes de ponta a ponta com PagBank falso |
 | `LEIA-ME.md` | Manual para o Ruben: painel, PagBank, publicação, backup |
+| `.claude/skills/ux-loja-perfumes/` | Skill de auditoria de UX da vitrine (`/ux-loja-perfumes`): regras com fonte, problemas conhecidos, checklist por página |
 
 ## Como funciona
 
