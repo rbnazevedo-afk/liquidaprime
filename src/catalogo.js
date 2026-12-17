@@ -14,7 +14,7 @@ export const CATEGORIES = [
 // Famílias olfativas usadas nos filtros e na página de cada perfume.
 export const FAMILIES = ['Amadeirado', 'Âmbar', 'Aquático', 'Aromático', 'Chipre', 'Cítrico', 'Especiado', 'Floral', 'Frutado', 'Gourmand'];
 
-const ml = (label, price, old = null, stock = 5) => ({ label, price, old, stock });
+const ml = (label, price, old = null, stock = 10) => ({ label, price, old, stock });
 const notes = (topo, coracao, fundo) => ({ topo, coracao, fundo });
 
 // sold: posição inicial em "Mais vendidos" (referência: mais vendidos da King of Parfums). Some com as vendas reais.

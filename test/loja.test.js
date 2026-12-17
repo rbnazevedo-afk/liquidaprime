@@ -149,6 +149,7 @@ test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tam
   const full = (await demo.call(`/api/admin/produtos/${gg.id}`)).data;
   const big = full.variants.find((v) => v.label === '80 ml');
   assert.equal(big.price, 72900);
+  assert.ok(full.variants.every((v) => v.stock === 10), 'estoque inicial: 10 em cada tamanho');
   const q = (await demo.call('/api/carrinho', 'POST', { items: [{ v: big.id, q: 1 }, { v: full.variants[0].id, q: 2 }] })).data;
   assert.equal(q.subtotal, 72900 + 2 * 39900, 'cada tamanho cobra o próprio preço');
   const page = (await demo.call(`/p/${gg.slug}`)).data;
