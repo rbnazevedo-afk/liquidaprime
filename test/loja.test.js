@@ -357,6 +357,16 @@ test('editar produto não apaga venda feita durante a edição', async () => {
   assert.equal(await stock(), was + 9);
 });
 
+test('textos legais trazem desistência, reembolso, decants e dados da empresa', async () => {
+  const text = async (path) => String((await live.call(path)).data);
+  const trocas = await text('/trocas-e-devolucoes');
+  for (const t of ['7 dias corridos', 'frete de volta', 'Decants', 'estorno ao PagBank', 'confira o lacre']) assert.ok(trocas.includes(t), t);
+  const priv = await text('/privacidade');
+  for (const t of ['responsável pelos dados', 'Railway', 'primeiro nome', '15 dias', 'ANPD']) assert.ok(priv.includes(t), t);
+  const termos = await text('/termos');
+  for (const t of ['erro evidente', '30 minutos no Pix', 'foro da cidade onde você mora']) assert.ok(termos.includes(t), t);
+});
+
 test('rastreio exige número e e-mail corretos', async () => {
   const o = (await live.call('/api/admin/pedidos')).data[0];
   const form = (code, email) => live.call('/rastrear', 'POST', Buffer.from(new URLSearchParams({ code, email }).toString()), { 'Content-Type': 'application/x-www-form-urlencoded' });
