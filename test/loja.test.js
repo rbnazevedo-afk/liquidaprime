@@ -774,3 +774,10 @@ test('vitrine: textos curtos no tom das redes', async () => {
   assert.match((await shop.call('/carrinho')).data, /Compre pelo WhatsApp/);
   assert.match((await shop.call('/sobre')).data, /Desde 2015 vendendo só perfumes originais/);
 });
+
+test('vitrine: título da home usa o maior desconto real', async () => {
+  const shop = await startShop();
+  const home = (await shop.call('/')).data;
+  const offs = [...(await shop.call('/ofertas')).data.matchAll(/<span class="off">-(\d+)%<\/span>/g)].map((m) => Number(m[1]));
+  assert.match(home, new RegExp(`<h1>Perfumes originais com até ${Math.max(...offs)}% off</h1>`));
+});
