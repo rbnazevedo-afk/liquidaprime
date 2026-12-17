@@ -3,6 +3,7 @@ import { html, raw, jsonScript, brl } from './util.js';
 import { all, settings, categories, listProducts, variantsOf } from './db.js';
 import { STATUS, itemsOf } from './orders.js';
 import { BASE_URL, simulated, PRODUCTION } from './payments.js';
+import { asset, STORE_CSS, FONTS } from './assets.js';
 
 const I = {
   trophy: '<path d="M7 3h10v2h4v3a5 5 0 0 1-4.600 5A5.500 5.500 0 0 1 13.500 15.300V18H17v3H7v-3h3.500v-2.700A5.500 5.500 0 0 1 7.600 13 5 5 0 0 1 3 8V5h4V3Zm0 4H5v1a3 3 0 0 0 2 2.800V7Zm12 0h-2v3.800A3 3 0 0 0 19 8V7Z" fill="currentColor"/>',
@@ -54,10 +55,9 @@ ${noindex ? html`<meta name="robots" content="noindex">` : BASE_URL && html`<lin
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
 ${BASE_URL && html`<meta property="og:url" content="${BASE_URL}${path}"><meta property="og:image" content="${BASE_URL}${image || '/icone.svg'}">`}
 <meta name="theme-color" content="#000000"><link rel="icon" href="/icone.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;700&family=Sofia+Sans+Extra+Condensed:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="/loja.css">${jsonld.map((j) => jsonScript('application/ld+json', j))}
-<script src="/loja.js" defer></script>
+${FONTS.map((f) => html`<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`)}
+<style>${raw(STORE_CSS)}</style>${jsonld.map((j) => jsonScript('application/ld+json', j))}
+<script src="${asset('/loja.js')}" defer></script>
 </head><body>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 ${!PRODUCTION && simulated && html`<p class="testbar">Modo de teste: nada é cobrado</p>`}

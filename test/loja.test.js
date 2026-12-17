@@ -3,7 +3,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { createHmac } from 'node:crypto';
+import { createHmac, createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -97,6 +97,21 @@ test('páginas públicas abrem e o nome do produto é escapado', async () => {
   assert.equal((await demo.call('/nao-existe')).status, 404);
   const { data } = await live.call(`/p/${product.slug}`);
   assert.ok(!data.includes('<b>X</b>'));
+});
+
+test('vitrine rápida no celular: CSS no HTML liberado pela CSP, fontes próprias, texto comprimido e cache longo', async () => {
+  const { data, headers } = await demo.call('/', 'GET', undefined, { 'accept-encoding': 'br, gzip' });
+  assert.equal(headers.get('content-encoding'), 'br');
+  assert.ok(!data.includes('fonts.googleapis.com'));
+  const css = data.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const hash = createHash('sha256').update(css).digest('base64');
+  assert.ok(headers.get('content-security-policy').includes(`'sha256-${hash}'`));
+  const js = data.match(/src="(\/loja\.js\?v=[0-9a-f]+)"/)[1];
+  assert.match((await demo.call(js)).headers.get('cache-control'), /immutable/);
+  assert.equal((await demo.call('/loja.js?v=velha')).headers.get('cache-control'), 'no-cache');
+  const font = await demo.call('/fontes/sofia-sans.woff2');
+  assert.equal(font.status, 200);
+  assert.equal(font.headers.get('content-type'), 'font/woff2');
 });
 
 test('busca ignora acentos e trata % como texto', async () => {
