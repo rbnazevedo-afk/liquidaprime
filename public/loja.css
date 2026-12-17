@@ -309,8 +309,8 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .actions span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cart-n { top: .125rem; right: .125rem; }
   .safe { grid-column: 2; }
-  .cats a { font-size: 1rem; }
-  .cats .wrap { flex-wrap: nowrap; gap: 1.375rem; overflow-x: auto; scrollbar-width: none; }
+  .cats a { font-size: .875rem; padding-block: .8125rem; }
+  .cats .wrap { flex-wrap: nowrap; justify-content: space-between; gap: .75rem; overflow-x: auto; scrollbar-width: none; }
   .hero-in { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .hero-text { padding-block: 1.75rem .5rem; }
   .hero-text p { margin: .75rem 0 1.125rem; }
@@ -362,6 +362,10 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .fchips li { flex: none; }
   .wa-float { right: .875rem; bottom: calc(.875rem + env(safe-area-inset-bottom)); width: 3rem; height: 3rem; }
   .wa-float .i { width: 1.75rem; height: 1.75rem; }
+}
+/* Tela estreita: o menu rola para o lado e o fim some aos poucos, para mostrar que há mais. */
+@media (max-width: 380px) {
+  .cats .wrap { width: 100%; padding-inline: 1rem 2.5rem; mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
 }
 @media (max-width: 560px) {
   .facts li { font-size: 1rem; align-items: start; }

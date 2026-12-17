@@ -621,3 +621,12 @@ test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, um
     brevo.close();
   }
 });
+
+test('vitrine: menu com 6 itens no máximo', async () => {
+  const shop = await startShop();
+  const home = (await shop.call('/')).data;
+  const menu = [...home.match(/<nav class="cats"[\s\S]*?<\/nav>/)[0].matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
+  assert.ok(menu.length <= 6, `menu com ${menu.length} itens`);
+  assert.deepEqual(menu.map((m) => m[1]), ['Masculinos', 'Femininos', 'Árabes', 'Nicho', 'Marcas', 'Ofertas']);
+  assert.match((await shop.call('/c/nicho')).data, /<a href="\/c\/nicho" aria-current="page">Nicho<\/a>/);
+});

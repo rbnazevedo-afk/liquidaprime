@@ -47,6 +47,13 @@ export const searchForm = (q = '') => html`<form class="search" action="/busca" 
   <div class="suggest" hidden></div>
 </form>`;
 
+// Menu principal: 6 itens no máximo (pedido do Ruben, 17/12). Árabes e Nicho só aparecem se a categoria tiver produto.
+// Famílias olfativas, mais vendidos e body splash ficam na home, no rodapé e nos filtros.
+const menu = (cats) => {
+  const cat = (slug, name) => cats.some((c) => c.slug === slug) && [`/c/${slug}`, name];
+  return [['/masculinos', 'Masculinos'], ['/femininos', 'Femininos'], cat('perfumes-arabes', 'Árabes'), cat('nicho', 'Nicho'), ['/marcas', 'Marcas'], ['/ofertas', 'Ofertas']].filter(Boolean);
+};
+
 export function layout({ title, description, path = '/', image, body, q = '', noindex = false, jsonld = [], bare = false, current = '' }) {
   const s = settings();
   const full = title ? `${title} | ${s.store_name}` : `${s.store_name}: perfumes árabes, importados e de nicho`;
@@ -78,8 +85,7 @@ ${!bare && s.announcement && html`<p class="notice">${s.announcement}</p>`}
     </nav>`}
   </div>
   ${!bare && html`<nav class="cats" aria-label="Categorias"><div class="wrap">
-    ${[['/ofertas', 'Ofertas'], ['/mais-vendidos', 'Mais vendidos'], ...cats.map((c) => [`/c/${c.slug}`, c.name]), ['/masculinos', 'Masculinos'], ['/femininos', 'Femininos'], ['/familias', 'Famílias olfativas'], ['/marcas', 'Marcas']]
-    .map(([href, name]) => html`<a href="${href}" ${current === href && raw('aria-current="page"')}>${name}</a>`)}
+    ${menu(cats).map(([href, name]) => html`<a href="${href}" ${current === href && raw('aria-current="page"')}>${name}</a>`)}
   </div></nav>`}
 </header>
 <main id="conteudo">${body}</main>
