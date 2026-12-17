@@ -32,7 +32,9 @@ export function quote({ items, cep, coupon, method }) {
   }
   const lines = [];
   for (const [id, qty] of wanted) {
-    const r = get(`SELECT v.id AS variant_id, v.label, v.stock, p.id AS product_id, p.slug, p.name, p.price, p.old_price, p.images, p.example
+    // Cada tamanho pode ter preço próprio (ex.: 30 ml e 100 ml); sem preço, vale o do produto.
+    const r = get(`SELECT v.id AS variant_id, v.label, v.stock, p.id AS product_id, p.slug, p.name,
+      COALESCE(v.price, p.price) AS price, CASE WHEN v.price IS NULL THEN p.old_price ELSE v.old_price END AS old_price, p.images, p.example
       FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ? AND p.active = 1`, id);
     if (!r) continue;
     const { images, ...rest } = r;

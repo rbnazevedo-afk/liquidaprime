@@ -1,6 +1,7 @@
 // Páginas da loja, montadas no servidor para abrir rápido e aparecer no Google.
 import { html, raw, jsonScript, brl } from './util.js';
-import { all, settings, categories, listProducts, variantsOf } from './db.js';
+import { all, settings, categories, listProducts, variantsOf, brands, families } from './db.js';
+import { slugify } from './util.js';
 import { STATUS, itemsOf } from './orders.js';
 import { BASE_URL, simulated, PRODUCTION } from './payments.js';
 import { asset, STORE_CSS, FONTS } from './assets.js';
@@ -37,14 +38,14 @@ function socialButtons(cls = '') {
 }
 
 export const searchForm = (q = '') => html`<form class="search" action="/busca" role="search">
-  <input type="search" name="q" value="${q}" placeholder="Buscar roupas, tênis e perfumes" aria-label="Buscar produtos" autocomplete="off" maxlength="80">
+  <input type="search" name="q" value="${q}" placeholder="Buscar perfume, marca ou nota" aria-label="Buscar produtos" autocomplete="off" maxlength="80">
   <button aria-label="Buscar">${icon('search')}</button>
   <div class="suggest" hidden></div>
 </form>`;
 
 export function layout({ title, description, path = '/', image, body, q = '', noindex = false, jsonld = [], bare = false, current = '' }) {
   const s = settings();
-  const full = title ? `${title} | ${s.store_name}` : `${s.store_name}: outlet de moda esportiva, tênis e perfumes`;
+  const full = title ? `${title} | ${s.store_name}` : `${s.store_name}: perfumes árabes, importados, de nicho e decants`;
   const desc = description || s.about;
   const cats = categories().filter((c) => c.n > 0);
   return '<!doctype html>' + html`<html lang="pt-BR"><head>
@@ -72,8 +73,8 @@ ${!PRODUCTION && simulated && html`<p class="testbar">Modo de teste: nada é cob
     </nav>`}
   </div>
   ${!bare && html`<nav class="cats" aria-label="Categorias"><div class="wrap">
-    <a href="/ofertas" ${current === 'ofertas' && raw('aria-current="page"')}>Ofertas</a>
-    ${cats.map((c) => html`<a href="/c/${c.slug}" ${current === c.slug && raw('aria-current="page"')}>${c.name}</a>`)}
+    ${[['/ofertas', 'Ofertas'], ['/mais-vendidos', 'Mais vendidos'], ...cats.map((c) => [`/c/${c.slug}`, c.name]), ['/masculinos', 'Masculinos'], ['/femininos', 'Femininos'], ['/familias', 'Famílias olfativas'], ['/marcas', 'Marcas']]
+    .map(([href, name]) => html`<a href="${href}" ${current === href && raw('aria-current="page"')}>${name}</a>`)}
     ${s.announcement && html`<p>${s.announcement}</p>`}
   </div></nav>`}
 </header>
@@ -93,7 +94,7 @@ function legalLine() {
 const footer = (cats) => html`<footer class="foot"><div class="wrap">
   <div class="foot-grid">
     <div class="foot-social"><h2>Siga a ${settings().store_name}</h2><p>Novidades e ofertas saem primeiro nas redes.</p>${socialButtons()}</div>
-    <div><h3>Comprar</h3><ul><li><a href="/ofertas">Ofertas</a></li>${cats.map((c) => html`<li><a href="/c/${c.slug}">${c.name}</a></li>`)}</ul></div>
+    <div><h3>Comprar</h3><ul><li><a href="/ofertas">Ofertas</a></li><li><a href="/mais-vendidos">Mais vendidos</a></li>${cats.map((c) => html`<li><a href="/c/${c.slug}">${c.name}</a></li>`)}<li><a href="/marcas">Marcas</a></li><li><a href="/familias">Famílias olfativas</a></li></ul></div>
     <div><h3>Ajuda</h3><ul><li><a href="/rastrear">Acompanhar pedido</a></li><li><a href="/trocas-e-devolucoes">Trocas e devoluções</a></li><li><a href="/entrega-e-pagamento">Entrega e pagamento</a></li></ul></div>
     <div><h3>A loja</h3><ul><li><a href="/sobre">Quem somos</a></li><li><a href="/privacidade">Privacidade</a></li><li><a href="/termos">Termos de uso</a></li></ul></div>
   </div>${legalLine()}</div></footer>`;
@@ -106,6 +107,9 @@ export function installmentText(price) {
   return s.installments_max > 1 ? `ou em até ${s.installments_max}x no cartão` : '';
 }
 const pixPrice = (price) => Math.round(price * (1 - settings().pix_discount / 100));
+// Preço da página do produto; troca sozinho quando o cliente escolhe outro tamanho.
+const priceBlock = (price, old, s, from = false) => html`<p class="price xl">${from && html`<small>A partir de</small>`}${old > price && html`<s>${brl(old)}</s>`}<strong>${brl(price)}</strong>${old > price && html` <span class="off-inline">-${Math.round((1 - price / old) * 100)}%</span>`}</p>
+    <p class="terms">${s.pix_discount > 0 && html`<b>${brl(pixPrice(price))} no Pix (${s.pix_discount}% de desconto)</b><br>`}${installmentText(price)}</p>`;
 
 const stars = (r, n) => html`<span class="stars" aria-label="Nota ${r.toFixed(1).replace('.', ',')} de 5, ${n} ${n === 1 ? 'avaliação' : 'avaliações'}"><i aria-hidden="true">${'★'.repeat(Math.round(r))}${'☆'.repeat(5 - Math.round(r))}</i> (${n})</span>`;
 
@@ -115,10 +119,11 @@ export function card(p, eager = false) {
     <div class="pic"><img src="${p.images[0] ?? '/icone.svg'}" alt="" width="400" height="400" ${!eager && raw('loading="lazy"')}>
       ${p.off > 0 && html`<span class="off">-${p.off}%</span>`}
       <button class="fav" data-fav="${p.id}" aria-label="Favoritar ${p.name}" aria-pressed="false">${icon('heart')}</button></div>
+    ${p.families?.length > 0 && html`<p class="fams">${p.families.slice(0, 2).join(' · ')}</p>`}
     ${p.brand && html`<p class="brand">${p.brand}</p>`}
     <h3><a href="/p/${p.slug}">${p.name}</a></h3>
     ${p.rating_count > 0 && stars(p.rating, p.rating_count)}
-    ${p.stock ? html`<p class="price">${p.off > 0 && html`<s>${brl(p.old_price)}</s>`}<strong>${brl(p.price)}</strong></p>
+    ${p.stock ? html`<p class="price">${p.price_max > p.price && html`<small>A partir de</small>`}${p.off > 0 && html`<s>${brl(p.old_price)}</s>`}<strong>${brl(p.price)}</strong></p>
     <p class="terms">${s.pix_discount > 0 ? html`<b>${brl(pixPrice(p.price))} no Pix</b> ` : ''}${installmentText(p.price)}</p>` : html`<p class="soldout">Esgotado</p>`}
   </article>`;
 }
@@ -142,8 +147,8 @@ export function home() {
     }] : [],
     body: html`
 <section class="hero"><div class="wrap hero-in">
-  <div class="hero-text"><h1>${podium.length ? 'Os maiores descontos no pódio' : 'Esporte e perfume por preço de outlet'}</h1>
-    <p>Moda esportiva, tênis e perfumes importados, 100% originais, com preço de outlet.</p>
+  <div class="hero-text"><h1>${podium.length ? 'Os maiores descontos no pódio' : 'Perfumes originais com preço justo'}</h1>
+    <p>Perfumes árabes, importados e de nicho, decants e body splash. 100% originais, com envio para todo o Brasil.</p>
     ${cats.length > 0 && html`<a class="btn dark" href="${deals.length ? '/ofertas' : '/busca'}">${deals.length ? 'Ver todas as ofertas' : 'Ver produtos'}</a>`}</div>
   ${podium.length > 0 && html`<ol class="podium">${podium.map((p, i) => html`<li class="p${i + 1}">
     <a href="/p/${p.slug}"><span class="pod-pic"><img src="${p.images[0] ?? '/icone.svg'}" alt="" width="400" height="400"></span>
@@ -156,52 +161,118 @@ export function home() {
   <li>${icon('truck')}<span><b>Todo o Brasil</b>, com prazo calculado pelo CEP</span></li>
 </ul></section>
 ${deals.length > podium.length && html`<section class="wrap shelf"><div class="shelf-h"><h2>Mais ofertas</h2><a href="/ofertas">Ver todas</a></div>${grid(deals.filter((p) => !onPodium.has(p.id)).slice(0, 4))}</section>`}
+${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Mais vendidos</h2><a href="/mais-vendidos">Ver todos</a></div>${grid(listProducts({ sort: 'vendidos', limit: 4 }).items)}</section>
+<section class="wrap shelf"><div class="shelf-h"><h2>Escolha pela família olfativa</h2><a href="/familias">O que é cada uma</a></div><ul class="chips">${families().map((f) => html`<li><a href="/familia/${slugify(f.name)}">${f.name}</a></li>`)}</ul></section>`}
 ${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
 ${cats.map((c) => {
     const items = listProducts({ category: c.slug, limit: 4 }).items;
     return html`<section class="wrap shelf"><div class="shelf-h"><h2>${c.name}</h2><a href="/c/${c.slug}">Ver tudo em ${c.name}</a></div>${grid(items)}</section>`;
   })}
+${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Marcas</h2><a href="/marcas">Ver todas</a></div><ul class="chips">${brands().map((b) => html`<li><a href="/marca/${slugify(b.name)}">${b.name}</a></li>`)}</ul></section>`}
 <section class="wrap shelf" data-recent hidden><div class="shelf-h"><h2>Vistos por você</h2></div><div class="grid"></div></section>`,
   });
 }
 
 // ---------- Listagem com filtros ----------
 const PAGE = 24;
-const SORT_NAMES = { relevancia: 'Mais relevantes', menor: 'Menor preço', maior: 'Maior preço', desconto: 'Maior desconto', novos: 'Novidades' };
-export function listing({ url, category, offer }) {
+const SORT_NAMES = { relevancia: 'Mais relevantes', vendidos: 'Mais vendidos', menor: 'Menor preço', maior: 'Maior preço', desconto: 'Maior desconto', novos: 'Novidades' };
+const GENDERS = { masculinos: 'Masculino', femininos: 'Feminino' };
+// O que cada família olfativa quer dizer, para quem não entende de perfume.
+export const FAMILY_TEXT = {
+  'Amadeirado': 'Madeiras como cedro, sândalo e vetiver. Elegante, seco e marcante.',
+  'Âmbar': 'Antigo "oriental": quente e envolvente, com resinas, baunilha e especiarias.',
+  'Aquático': 'Lembra mar, brisa e roupa limpa. Leve e fresco, ótimo para o calor.',
+  'Aromático': 'Ervas como lavanda, alecrim e sálvia. Fresco e versátil, bom para o dia a dia.',
+  'Chipre': 'Contraste de cítricos com musgo de carvalho e patchouli. Sofisticado e clássico.',
+  'Cítrico': 'Limão, bergamota e laranja. Alegre e refrescante, ideal para o verão.',
+  'Especiado': 'Pimenta, canela, cardamomo e açafrão. Quente e cheio de personalidade.',
+  'Floral': 'Rosa, jasmim, flor de laranjeira e outras flores. Delicado ou intenso, conforme a combinação.',
+  'Frutado': 'Frutas como abacaxi, maçã e frutas vermelhas. Suculento e moderno.',
+  'Gourmand': 'Notas que lembram doces: baunilha, caramelo, café e chocolate. Aconchegante.',
+};
+
+// preset: páginas prontas como /marca/lattafa, /familia/floral, /masculinos e /mais-vendidos.
+export function listing({ url, category, offer, preset = {} }) {
   const sp = url.searchParams;
   const q = (sp.get('q') ?? '').slice(0, 80);
   const money = (k) => { const n = Math.round(Number((sp.get(k) ?? '').replace(',', '.')) * 100); return n > 0 && n < 1e9 ? n : 0; };
+  const pick = (k, list) => { const v = sp.get(k) ?? ''; return list.includes(v) ? v : undefined; };
+  const allBrands = brands().map((b) => b.name);
+  const allFamilies = families().map((f) => f.name);
   const f = {
     category: category?.slug ?? (sp.get('categoria') || undefined), q, offer: offer || sp.get('oferta') === '1',
     size: (sp.get('tamanho') ?? '').slice(0, 40) || undefined, min: money('de'), max: money('ate'),
-    sort: Object.hasOwn(SORT_NAMES, sp.get('ordem') ?? '') ? sp.get('ordem') : offer ? 'desconto' : 'relevancia',
+    brand: preset.brand ?? pick('marca', allBrands), family: preset.family ?? pick('familia', allFamilies), gender: preset.gender ?? pick('genero', Object.values(GENDERS)),
+    sort: Object.hasOwn(SORT_NAMES, sp.get('ordem') ?? '') ? sp.get('ordem') : preset.sort ?? (offer ? 'desconto' : 'relevancia'),
   };
   const page = Math.min(1000, Math.max(1, Math.floor(Number(sp.get('pagina'))) || 1));
   const { items, total } = listProducts({ ...f, limit: PAGE, offset: (page - 1) * PAGE });
   const pages = Math.ceil(total / PAGE);
-  const title = category?.name ?? (offer ? 'Ofertas' : q ? `Resultados para "${q}"` : 'Todos os produtos');
+  const title = preset.title ?? category?.name ?? (offer ? 'Ofertas' : q ? `Resultados para "${q}"` : 'Todos os perfumes');
   const sizes = all(`SELECT DISTINCT v.label FROM variants v JOIN products p ON p.id = v.product_id JOIN categories c ON c.id = p.category_id
     WHERE p.active = 1 AND v.stock > 0 AND (? = '' OR c.slug = ?) ORDER BY v.position, v.label LIMIT 40`, f.category ?? '', f.category ?? '').map((r) => r.label);
   const link = (n) => { const u = new URLSearchParams(sp); u.set('pagina', n); return `${url.pathname}?${u}`; };
-  const filtered = f.size || f.min || f.max || (!offer && f.offer) || (!category && f.category);
+  const filtered = f.size || f.min || f.max || (!offer && f.offer) || (!category && f.category) || (!preset.brand && f.brand) || (!preset.family && f.family) || (!preset.gender && f.gender);
+  const select = (name, label, value, options, all = 'Todas') => html`<label>${label}<select name="${name}"><option value="">${all}</option>${options.map(([v, t]) => html`<option value="${v}" ${value === v && raw('selected')}>${t}</option>`)}</select></label>`;
   return layout({
-    title: page > 1 ? `${title}, página ${page}` : title, path: url.pathname, q, noindex: Boolean(q || filtered), current: category?.slug ?? (offer ? 'ofertas' : ''),
-    description: category && `${category.name} com preço de outlet na ${settings().store_name}. Pague com Pix ou cartão e receba em todo o Brasil.`,
+    title: page > 1 ? `${title}, página ${page}` : title, path: url.pathname, q, noindex: Boolean(q || filtered), current: category ? `/c/${category.slug}` : offer ? '/ofertas' : url.pathname,
+    description: preset.description ?? (category && `${category.name} originais na ${settings().store_name}. Pague com Pix ou cartão e receba em todo o Brasil.`),
     body: html`<div class="wrap list">
 <div class="list-h"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
+${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
 <form class="filters" method="get" data-filters>
   ${q && html`<input type="hidden" name="q" value="${q}">`}
   <label>Ordenar<select name="ordem">${Object.entries(SORT_NAMES).map(([k, v]) => html`<option value="${k}" ${f.sort === k && raw('selected')}>${v}</option>`)}</select></label>
-  ${!category && html`<label>Categoria<select name="categoria"><option value="">Todas</option>${categories().map((c) => html`<option value="${c.slug}" ${f.category === c.slug && raw('selected')}>${c.name}</option>`)}</select></label>`}
+  ${!category && select('categoria', 'Categoria', f.category, categories().map((c) => [c.slug, c.name]))}
+  ${!preset.brand && allBrands.length > 1 && select('marca', 'Marca', f.brand, allBrands.map((b) => [b, b]))}
+  ${!preset.family && allFamilies.length > 1 && select('familia', 'Família olfativa', f.family, allFamilies.map((b) => [b, b]))}
+  ${!preset.gender && select('genero', 'Para quem', f.gender, Object.values(GENDERS).map((g) => [g, g]), 'Todos')}
   ${sizes.length > 0 && html`<label>Tamanho<select name="tamanho"><option value="">Todos</option>${sizes.map((l) => html`<option ${f.size === l && raw('selected')}>${l}</option>`)}</select></label>`}
   <fieldset><legend>Preço</legend><input name="de" inputmode="decimal" placeholder="De" aria-label="Preço mínimo" value="${f.min ? f.min / 100 : ''}"><input name="ate" inputmode="decimal" placeholder="Até" aria-label="Preço máximo" value="${f.max ? f.max / 100 : ''}"></fieldset>
   ${!offer && html`<label class="check"><input type="checkbox" name="oferta" value="1" ${f.offer && raw('checked')}> Só ofertas</label>`}
   <button class="btn line">Filtrar</button>${filtered && html`<a href="${url.pathname}${q ? `?q=${encodeURIComponent(q)}` : ''}">Limpar filtros</a>`}
 </form>
-${items.length ? grid(items, 4) : html`<div class="empty"><h2>Nenhum produto encontrado</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : 'Tente outra palavra ou pergunte no WhatsApp: pode haver peças que ainda não estão no site.'}</p><a class="btn dark" href="${waLink(q ? `Olá! Vocês têm ${q}?` : 'Olá! Procuro um produto.')}" target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>`}
+${items.length ? grid(items, 4) : html`<div class="empty"><h2>Nenhum produto encontrado</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : 'Tente outra palavra ou pergunte no WhatsApp: pode haver perfumes que ainda não estão no site.'}</p><a class="btn dark" href="${waLink(q ? `Olá! Vocês têm ${q}?` : 'Olá! Procuro um perfume.')}" target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>`}
 ${pages > 1 && html`<nav class="pages" aria-label="Páginas">${page > 1 && html`<a href="${link(page - 1)}">Anterior</a>`}<span>Página ${page} de ${pages}</span>${page < pages && html`<a href="${link(page + 1)}">Próxima</a>`}</nav>`}
 </div>` });
+}
+
+// Páginas prontas de vitrine. Devolve null se o endereço não existe (marca ou família sem produto).
+export function presetListing(url) {
+  const path = url.pathname;
+  const name = settings().store_name;
+  if (path === '/mais-vendidos') return listing({ url, preset: { title: 'Mais vendidos', sort: 'vendidos', description: `Os perfumes mais vendidos da ${name}.` } });
+  const g = path.match(/^\/(masculinos|femininos)$/);
+  if (g) {
+    const gender = GENDERS[g[1]];
+    return listing({ url, preset: { title: `Perfumes ${g[1]}`, gender, description: `Perfumes ${g[1]} originais na ${name}, incluindo os unissex.`, intro: 'Inclui os perfumes unissex, que combinam com qualquer pessoa.' } });
+  }
+  let m = path.match(/^\/marca\/([a-z0-9-]+)$/);
+  if (m) {
+    const brand = brands().find((b) => slugify(b.name) === m[1]);
+    return brand ? listing({ url, preset: { title: brand.name, brand: brand.name, description: `Perfumes ${brand.name} originais na ${name}.` } }) : null;
+  }
+  m = path.match(/^\/familia\/([a-z0-9-]+)$/);
+  if (m) {
+    const fam = families().find((x) => slugify(x.name) === m[1]);
+    return fam ? listing({ url, preset: { title: `Família ${fam.name.toLowerCase()}`, family: fam.name, intro: FAMILY_TEXT[fam.name], description: `Perfumes da família olfativa ${fam.name.toLowerCase()}: ${FAMILY_TEXT[fam.name] ?? ''}` } }) : null;
+  }
+  return null;
+}
+
+export function brandsPage() {
+  const list = brands();
+  return layout({ title: 'Marcas', path: '/marcas', current: '/marcas', description: `Todas as marcas de perfume da ${settings().store_name}.`, body: html`<div class="wrap list">
+<div class="list-h"><h1>Marcas</h1><p>${list.length} ${list.length === 1 ? 'marca' : 'marcas'}</p></div>
+<ul class="index">${list.map((b) => html`<li><a href="/marca/${slugify(b.name)}"><b>${b.name}</b><span>${b.n} ${b.n === 1 ? 'produto' : 'produtos'}</span></a></li>`)}</ul></div>` });
+}
+
+export function familiesPage() {
+  const list = families();
+  return layout({ title: 'Famílias olfativas', path: '/familias', current: '/familias', description: 'Entenda as famílias olfativas e encontre o perfume com a sua cara.', body: html`<div class="wrap list">
+<div class="list-h"><h1>Famílias olfativas</h1></div>
+<p class="list-intro">A família olfativa diz o "jeitão" do perfume. Se você já gosta de um perfume, procure outros da mesma família.</p>
+<ul class="index fam-index">${list.map((x) => html`<li><a href="/familia/${slugify(x.name)}"><b>${x.name}</b><span>${FAMILY_TEXT[x.name] ?? ''}</span><small>${x.n} ${x.n === 1 ? 'produto' : 'produtos'}</small></a></li>`)}</ul></div>` });
 }
 
 // ---------- Produto ----------
@@ -212,8 +283,10 @@ export function productPage(p) {
   const related = listProducts({ category: p.category_slug, exclude: p.id, limit: 4 }).items;
   const path = `/p/${p.slug}`;
   const only = vs.length === 1;
+  const firstFree = vs.find((v) => v.stock > 0)?.id;
+  const facts = [p.gender && ['Para quem:', p.gender], p.families.length && ['Família:', p.families.join(', ')], p.brand && ['Marca:', html`<a href="/marca/${slugify(p.brand)}">${p.brand}</a>`]].filter(Boolean);
   return layout({
-    title: p.name, description: `${p.name}${p.brand ? ` ${p.brand}` : ''} por ${brl(p.price)}. ${p.description}`, path, image: p.images[0], current: p.category_slug, noindex: !p.active,
+    title: p.name, description: `${p.name}${p.brand ? ` ${p.brand}` : ''} por ${brl(p.price)}. ${p.description}`, path, image: p.images[0], current: `/c/${p.category_slug}`, noindex: !p.active,
     jsonld: BASE_URL ? [{
       '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.description, image: p.images.map((i) => BASE_URL + i), sku: String(p.id),
       ...(p.brand && { brand: { '@type': 'Brand', name: p.brand } }),
@@ -228,10 +301,14 @@ export function productPage(p) {
   <div class="buy">
     ${p.brand && html`<p class="brand">${p.brand}</p>`}<h1>${p.name}</h1>
     ${p.rating_count > 0 && html`<a class="to-reviews" href="#avaliacoes">${stars(p.rating, p.rating_count)}</a>`}
-    <p class="price xl">${p.off > 0 && html`<s>${brl(p.old_price)}</s>`}<strong>${brl(p.price)}</strong></p>
-    <p class="terms">${s.pix_discount > 0 && html`<b>${brl(pixPrice(p.price))} no Pix (${s.pix_discount}% de desconto)</b><br>`}${installmentText(p.price)}</p>
+    <div data-price-box>${priceBlock(p.price, p.old_price, s, p.price_max > p.price)}</div>
+    ${facts.length > 0 && html`<ul class="facts-mini">${facts.map(([k, v]) => html`<li><span>${k}</span> ${v}</li>`)}</ul>`}
     ${p.stock ? html`<form data-buy>
-      <fieldset class="sizes"><legend>${only ? 'Opção' : 'Escolha o tamanho'}</legend>${vs.map((v) => html`<label><input type="radio" name="v" value="${v.id}" data-stock="${v.stock}" ${!v.stock && raw('disabled')} ${only && raw('checked')}><span>${v.label}</span></label>`)}</fieldset>
+      <fieldset class="sizes"><legend>${only ? 'Tamanho' : 'Escolha o tamanho'}</legend>${vs.map((v) => {
+        const price = v.price ?? p.price;
+        const old = v.price == null ? p.old_price : v.old_price;
+        return html`<label><input type="radio" name="v" value="${v.id}" data-stock="${v.stock}" data-price-html="${String(priceBlock(price, old, s))}" ${!v.stock && raw('disabled')} ${v.id === firstFree && raw('checked')}><span>${v.label}${!only && vs.some((x) => x.price != null) && html`<small>${brl(price)}</small>`}</span></label>`;
+      })}</fieldset>
       <p class="stock-note" data-stock-note aria-live="polite"></p>
       <div class="buy-row"><label class="qty">Quantidade<select name="q">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => html`<option>${n}</option>`)}</select></label></div>
       <div class="buy-btns"><button class="btn gold" name="go" value="1">Comprar agora</button><button class="btn line">Adicionar ao carrinho</button></div>
@@ -242,11 +319,17 @@ export function productPage(p) {
     <ul class="promises"><li>${icon('back')} Devolva em até 7 dias depois de receber. <a href="/trocas-e-devolucoes">Como funciona</a></li><li>${icon('lock')} Pagamento processado pelo PagBank.</li></ul>
   </div>
 </div>
+${(p.notes || p.families.length > 0) && html`<section class="desc scent"><h2>Entenda o perfume</h2>
+  ${p.families.length > 0 && html`<div class="fam-list">${p.families.map((f) => html`<a class="fam" href="/familia/${slugify(f)}"><b>${f}</b><span>${FAMILY_TEXT[f] ?? ''}</span></a>`)}</div>`}
+  ${p.notes && html`<p>As notas mudam com o tempo na pele: primeiro você sente as de saída, depois as de coração, e as de fundo ficam por mais horas.</p>
+  <dl class="pyramid">${[['topo', 'Notas de saída', 'os primeiros minutos'], ['coracao', 'Notas de coração', 'depois de meia hora'], ['fundo', 'Notas de fundo', 'o que fica por horas']]
+    .filter(([k]) => p.notes[k]?.length).map(([k, t, when]) => html`<div><dt>${t} <small>${when}</small></dt><dd>${p.notes[k].join(', ')}</dd></div>`)}</dl>`}
+</section>`}
 ${p.description && html`<section class="desc"><h2>Sobre o produto</h2>${p.description.split(/\n{2,}/).map((t) => html`<p>${t.split('\n').flatMap((l, i) => i ? [raw('<br>'), l] : [l])}</p>`)}</section>`}
 <section class="reviews" id="avaliacoes"><h2>Avaliações</h2>${reviews.length ? html`<ul>${reviews.map((r) => html`<li><span class="stars"><i aria-label="Nota ${r.rating} de 5">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</i></span>${r.text && html`<p>${r.text}</p>`}<small>${r.name}, compra verificada em ${new Date(r.created).toLocaleDateString('pt-BR')}</small></li>`)}</ul>` : html`<p>Ninguém avaliou ainda. Só quem comprou e recebeu o produto pode avaliar.</p>`}</section>
 ${related.length > 0 && html`<section class="shelf"><div class="shelf-h"><h2>Veja também</h2><a href="/c/${p.category_slug}">Ver tudo em ${p.category}</a></div>${grid(related)}</section>`}
 </div>
-${p.stock > 0 && html`<div class="buybar"><span><strong>${brl(p.price)}</strong><small>${installmentText(p.price)}</small></span><button class="btn gold" data-buybar>Comprar agora</button></div>`}` });
+${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`<small>A partir de</small>`}<strong>${brl(p.price)}</strong><small>${installmentText(p.price)}</small></span><button class="btn gold" data-buybar>Comprar agora</button></div>`}` });
 }
 
 // ---------- Carrinho, finalização e favoritos ----------
@@ -329,7 +412,7 @@ export function infoPage(slug) {
   const P = {
     'sobre': ['Quem somos', html`<p>${s.about}</p><p>Fale com a gente por ${contact}.</p>${socialButtons('dark')}`],
     'trocas-e-devolucoes': ['Trocas e devoluções', html`<h2>Desistência em 7 dias</h2><p>Você pode desistir da compra em até 7 dias corridos depois de receber, sem explicar o motivo. Devolvemos tudo o que você pagou, inclusive o frete. É um direito garantido pelo artigo 49 do Código de Defesa do Consumidor.</p>
-      <h2>Produto com defeito</h2><p>Avise em até 30 dias para produtos não duráveis, como perfumes, ou 90 dias para duráveis, como roupas e tênis. O prazo conta da entrega ou, se o defeito não era visível, do dia em que apareceu.</p>
+      <h2>Produto com defeito</h2><p>Avise em até 30 dias para produtos não duráveis, como perfumes, body splash e decants, ou 90 dias para produtos duráveis. O prazo conta da entrega ou, se o defeito não era visível, do dia em que apareceu.</p>
       <h2>Como pedir</h2><p>Chame no ${contact} com o número do pedido. A loja explica como enviar o produto de volta. O valor volta pelo mesmo meio de pagamento.</p>`],
     'entrega-e-pagamento': ['Entrega e pagamento', html`<h2>Frete e prazo</h2><p>O prazo conta em dias úteis, depois da aprovação do pagamento.${s.free_shipping > 0 && ` O frete é grátis em compras a partir de ${brl(s.free_shipping)}.`}</p>
       <table><thead><tr><th>Região</th><th>Frete</th><th>Prazo</th></tr></thead><tbody>${Object.entries(names).map(([k, n]) => html`<tr><td>${n}</td><td>${s.shipping[k].price ? brl(s.shipping[k].price) : 'Grátis'}</td><td>até ${s.shipping[k].days} dias úteis</td></tr>`)}</tbody></table>

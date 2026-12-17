@@ -117,7 +117,7 @@ async function products(main, editId) {
     for (const id of chosen) if (!list.some((p) => p.id === id)) chosen.delete(id);
     $('tbody', main).innerHTML = list.map((p) => `<tr data-id="${p.id}" class="${p.active ? '' : 'off'}"><td><input type="checkbox" data-pick ${chosen.has(p.id) ? 'checked' : ''} aria-label="Selecionar ${esc(p.name)}"></td><td><img src="${esc(p.images[0] || '/icone.svg')}" alt="" loading="lazy"></td>
       <td><button class="name" data-edit="${p.id}">${esc(p.name)}</button><small class="hint">${esc([p.brand, p.category].filter(Boolean).join(', '))} ${p.example ? '<span class="tag">exemplo</span>' : ''}</small></td>
-      <td data-l="Preço"><input class="money" data-f="price" inputmode="decimal" value="${toInput(p.price)}" aria-label="Preço de ${esc(p.name)}"></td><td data-l="Preço anterior"><input class="money" data-f="old_price" inputmode="decimal" value="${toInput(p.old_price)}" placeholder="Sem oferta" aria-label="Preço anterior de ${esc(p.name)}"></td>
+      ${p.sized ? `<td data-l="Preço" colspan="2"><button class="link" data-edit="${p.id}">A partir de ${brl(p.price)}, preço por tamanho</button></td>` : `<td data-l="Preço"><input class="money" data-f="price" inputmode="decimal" value="${toInput(p.price)}" aria-label="Preço de ${esc(p.name)}"></td><td data-l="Preço anterior"><input class="money" data-f="old_price" inputmode="decimal" value="${toInput(p.old_price)}" placeholder="Sem oferta" aria-label="Preço anterior de ${esc(p.name)}"></td>`}
       <td data-l="Estoque"><span class="${p.stock ? '' : 'zero'}">${p.stock ? `${p.stock} un.` : 'Esgotado'}</span></td><td data-l="Na loja"><input type="checkbox" data-active ${p.active ? 'checked' : ''} aria-label="Mostrar ${esc(p.name)} na loja"></td></tr>`).join('') || `<tr><td colspan="7" class="empty">${data.products.length ? 'Nenhum produto com esses filtros.' : 'Cadastre o primeiro produto em "Novo produto".'}</td></tr>`;
     bulkBar();
   };
@@ -206,15 +206,22 @@ async function shrink(file) {
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Não foi possível preparar a foto.'))), 'image/webp', 0.85));
 }
 
-const PRESETS = { 'P ao GG': ['P', 'M', 'G', 'GG'], '34 ao 39': ['34', '35', '36', '37', '38', '39'], '38 ao 43': ['38', '39', '40', '41', '42', '43'], '100 ml': ['100 ml'], 'Tamanho único': ['Único'] };
+const PRESETS = { '100 ml': ['100 ml'], '30, 50 e 100 ml': ['30 ml', '50 ml', '100 ml'], 'Decant 2, 5 e 8 ml': ['2 ml', '5 ml', '8 ml'], 'Body splash 250 ml': ['250 ml'], 'Tamanho único': ['Único'] };
+const FAMILIES = ['Amadeirado', 'Âmbar', 'Aquático', 'Aromático', 'Chipre', 'Cítrico', 'Especiado', 'Floral', 'Frutado', 'Gourmand'];
 function editor(main, cats, p) {
-  const s = { images: [...(p?.images ?? [])], variants: (p?.variants ?? []).map((v) => ({ ...v, was: v.stock })) };
+  const s = { images: [...(p?.images ?? [])], variants: (p?.variants ?? []).map((v) => ({ ...v, price: toInput(v.price), old_price: toInput(v.old_price), was: v.stock })) };
+  const fams = (p?.family ?? '').split(',').map((x) => x.trim());
+  const note = (k) => esc((p?.notes?.[k] ?? []).join(', '));
   main.innerHTML = `<div class="head"><h1>${p ? 'Editar produto' : 'Novo produto'}</h1>${p ? `<a href="/p/${esc(p.slug)}" target="_blank">Ver na loja</a>` : ''}</div>
   <form novalidate><div class="form"><div>
     <label>Nome<input name="name" maxlength="120" value="${esc(p?.name)}"></label>
     <div class="two"><label>Marca<input name="brand" maxlength="60" value="${esc(p?.brand)}"></label><label>Categoria<select name="category_id">${cats.map((c) => `<option value="${c.id}" ${p?.category_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label></div>
-    <div class="two"><label>Preço (R$)<input name="price" inputmode="decimal" placeholder="59,90" value="${toInput(p?.price)}"></label><label>Preço anterior (R$)<input name="old_price" inputmode="decimal" placeholder="Sem oferta" value="${toInput(p?.old_price)}"><small>Aparece riscado. Use só um preço que a loja praticou de verdade.</small></label></div>
-    <div><h3>Tamanhos e estoque</h3><div class="quick">${Object.keys(PRESETS).map((k) => `<button type="button" class="btn sm" data-preset="${k}">${k}</button>`).join('')}</div><div data-vars></div><button type="button" class="btn sm" data-add>Adicionar tamanho</button><p class="hint">Para vender cores diferentes, escreva junto. Ex.: "Preto, M".</p></div>
+    <div class="two"><label>Preço (R$)<input name="price" inputmode="decimal" placeholder="59,90" value="${toInput(p?.price)}"><small>Vale para os tamanhos sem preço próprio.</small></label><label>Preço anterior (R$)<input name="old_price" inputmode="decimal" placeholder="Sem oferta" value="${toInput(p?.old_price)}"><small>Aparece riscado. Use só um preço que a loja praticou de verdade.</small></label></div>
+    <div class="two"><label>Para quem<select name="gender">${['', 'Masculino', 'Feminino', 'Unissex'].map((g) => `<option value="${g}" ${(p?.gender ?? '') === g ? 'selected' : ''}>${g || 'Não informar'}</option>`).join('')}</select></label>
+    <fieldset class="fams"><legend>Família olfativa</legend>${FAMILIES.map((f) => `<label class="check"><input type="checkbox" name="family" value="${f}" ${fams.includes(f) ? 'checked' : ''}><span>${f}</span></label>`).join('')}</fieldset></div>
+    <div><h3>Notas do perfume</h3><p class="hint">Separe por vírgula. Ex.: Bergamota, Limão.</p>
+    <label>Notas de saída<input name="n_topo" maxlength="500" value="${note('topo')}"></label><label>Notas de coração<input name="n_coracao" maxlength="500" value="${note('coracao')}"></label><label>Notas de fundo<input name="n_fundo" maxlength="500" value="${note('fundo')}"></label></div>
+    <div><h3>Tamanhos, preços e estoque</h3><div class="quick">${Object.keys(PRESETS).map((k) => `<button type="button" class="btn sm" data-preset="${k}">${k}</button>`).join('')}</div><div data-vars></div><button type="button" class="btn sm" data-add>Adicionar tamanho</button><p class="hint">Cada tamanho pode ter preço próprio (ex.: 30 ml mais barato que 100 ml). Deixe vazio para usar o preço do produto.</p></div>
     <label>Descrição<textarea name="description" rows="7" maxlength="5000">${esc(p?.description)}</textarea></label>
   </div><div>
     <h3>Fotos</h3><div class="photos"></div><label class="drop">Escolher fotos<small>A primeira foto é a capa. Até 8 fotos, de preferência com fundo branco.</small><input type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
@@ -223,7 +230,7 @@ function editor(main, cats, p) {
   </div></div><div class="foot-actions"><button class="btn main">Salvar produto</button><button type="button" class="btn" data-back>Cancelar</button>${p ? '<button type="button" class="btn bad" data-del>Apagar produto</button>' : ''}<p class="err" role="alert"></p></div></form>`;
   const form = $('form', main);
   const err = $('.err', main);
-  const vars = () => { $('[data-vars]', main).innerHTML = s.variants.map((v, i) => `<div class="var"><input data-i="${i}" data-k="label" value="${esc(v.label)}" placeholder="Tamanho" aria-label="Tamanho" maxlength="40"><input data-i="${i}" data-k="stock" type="number" min="0" value="${v.stock}" aria-label="Estoque de ${esc(v.label)}"><button type="button" class="btn sm" data-rm="${i}" aria-label="Remover ${esc(v.label)}">Remover</button></div>`).join('') || '<p class="hint">Escolha uma grade pronta acima ou adicione um por um.</p>'; };
+  const vars = () => { $('[data-vars]', main).innerHTML = s.variants.map((v, i) => `<div class="var"><input data-i="${i}" data-k="label" value="${esc(v.label)}" placeholder="Tamanho" aria-label="Tamanho" maxlength="40"><input data-i="${i}" data-k="price" class="money" inputmode="decimal" value="${esc(v.price)}" placeholder="Preço" aria-label="Preço de ${esc(v.label)}"><input data-i="${i}" data-k="old_price" class="money" inputmode="decimal" value="${esc(v.old_price)}" placeholder="Anterior" aria-label="Preço anterior de ${esc(v.label)}"><input data-i="${i}" data-k="stock" type="number" min="0" value="${v.stock}" aria-label="Estoque de ${esc(v.label)}"><button type="button" class="btn sm" data-rm="${i}" aria-label="Remover ${esc(v.label)}">Remover</button></div>`).join('') || '<p class="hint">Escolha uma grade pronta acima ou adicione um por um.</p>'; };
   const photos = () => { $('.photos', main).innerHTML = s.images.map((src, i) => `<div><img src="${esc(src)}" alt="Foto ${i + 1}"><div class="acts">${i ? `<button type="button" class="btn sm" data-first="${i}">Capa</button>` : ''}<button type="button" class="btn sm" data-drop="${i}" aria-label="Remover foto ${i + 1}">Remover</button></div></div>`).join(''); };
   vars(); photos();
   form.addEventListener('input', (e) => { dirty = true; const { i, k } = e.target.dataset; if (i) s.variants[i][k] = k === 'stock' ? Number(e.target.value) : e.target.value; });
@@ -251,10 +258,13 @@ function editor(main, cats, p) {
     const price = toCents(f.price.value);
     const old = toCents(f.old_price.value);
     if (!price || Number.isNaN(old)) { err.textContent = 'Digite os preços como 59,90.'; (price ? f.old_price : f.price).focus(); return; }
+    const variants = s.variants.map((v) => ({ ...v, price: toCents(v.price ?? ''), old_price: toCents(v.old_price ?? '') }));
+    if (variants.some((v) => Number.isNaN(v.price) || Number.isNaN(v.old_price))) { err.textContent = 'Digite os preços dos tamanhos como 59,90.'; return; }
     const btn = $('.main', form);
     btn.disabled = true;
     try {
-      await api(p ? `produtos/${p.id}` : 'produtos', p ? 'PUT' : 'POST', { name: f.name.value, brand: f.brand.value, category_id: Number(f.category_id.value), description: f.description.value, price, old_price: old || null, active: f.active.checked, featured: f.featured.checked, images: s.images, variants: s.variants });
+      await api(p ? `produtos/${p.id}` : 'produtos', p ? 'PUT' : 'POST', { name: f.name.value, brand: f.brand.value, category_id: Number(f.category_id.value), description: f.description.value, price, old_price: old || null, active: f.active.checked, featured: f.featured.checked, images: s.images, variants,
+        gender: f.gender.value, family: [...form.querySelectorAll('[name=family]:checked')].map((x) => x.value), notes: { topo: f.n_topo.value, coracao: f.n_coracao.value, fundo: f.n_fundo.value } });
       dirty = false;
       toast('Produto salvo.');
       go('produtos');

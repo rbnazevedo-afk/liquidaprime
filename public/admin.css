@@ -61,7 +61,10 @@ td img { width: 3.5rem; height: 3.5rem; object-fit: contain; background: var(--m
 .form > div { display: grid; gap: 1.125rem; align-content: start; }
 .form label:not(.check) { display: grid; gap: .25rem; align-content: start; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.var { display: grid; grid-template-columns: 1fr 6.5rem auto; gap: .5rem; margin-bottom: .5rem; }
+.var { display: grid; grid-template-columns: 1fr 6.5rem 6.5rem 5rem auto; gap: .5rem; margin-bottom: .5rem; }
+@media (max-width: 600px) { .var { grid-template-columns: 1fr 1fr; } }
+.fams { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; } .fams legend { padding: 0; margin-bottom: .25rem; }
+.link { background: none; border: 0; padding: 0; text-decoration: underline; text-align: left; }
 .quick { display: flex; flex-wrap: wrap; gap: .5rem; margin: .25rem 0 .75rem; }
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
 .photos div { position: relative; } .photos img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--mist); border-radius: 4px; }

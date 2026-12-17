@@ -145,6 +145,13 @@ if (product) {
     const v = $('input[name=v]:checked', form);
     if (!v) return;
     const stock = Number(v.dataset.stock);
+    // Cada tamanho tem seu preço: troca o preço mostrado (e o da barra fixa no celular).
+    const box = $('[data-price-box]');
+    if (box && v.dataset.priceHtml) {
+      box.innerHTML = v.dataset.priceHtml;
+      const bar = $('.buybar strong');
+      if (bar) { bar.textContent = $('strong', box).textContent; $('.buybar small')?.remove(); }
+    }
     note.textContent = stock <= 3 ? (stock === 1 ? 'Última unidade' : `Restam ${stock} unidades`) : '';
     $$('option', form).forEach((o) => { o.disabled = Number(o.value) > stock; });
     if (Number(form.q.value) > stock) form.q.value = String(stock);

@@ -2,8 +2,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { join, extname } from 'node:path';
-import { all, get, run, settings, categories, listProducts, productBy, UPLOAD_DIR } from './db.js';
-import { UserError, rateLimit, normalize } from './util.js';
+import { all, get, run, settings, categories, listProducts, productBy, brands, families, UPLOAD_DIR } from './db.js';
+import { UserError, rateLimit, normalize, slugify } from './util.js';
 import * as pages from './pages.js';
 import { quote, createOrder, shippingFor, orderByToken, itemsOf, markPaid, syncOrder, paymentNotice, expireOrders } from './orders.js';
 import { simulated, paymentsReady, validSignature, noticeOrderId, WEBHOOK_PATH, BASE_URL, PRODUCTION } from './payments.js';
@@ -149,7 +149,8 @@ async function serveFile(res, path, cache) {
 }
 
 function sitemap() {
-  const urls = ['/', '/ofertas', ...categories().filter((c) => c.n).map((c) => `/c/${c.slug}`),
+  const urls = ['/', '/ofertas', '/mais-vendidos', '/masculinos', '/femininos', '/marcas', '/familias', ...categories().filter((c) => c.n).map((c) => `/c/${c.slug}`),
+    ...brands().map((b) => `/marca/${slugify(b.name)}`), ...families().map((f) => `/familia/${slugify(f.name)}`),
     ...all('SELECT slug FROM products WHERE active = 1').map((p) => `/p/${p.slug}`), ...pages.INFO.map((s) => `/${s}`)];
   return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${BASE_URL}${u}</loc></url>`).join('')}</urlset>`;
 }
@@ -205,6 +206,8 @@ async function handle(req, res) {
   }
   let m;
   if ((m = path.match(/^\/fotos\/([a-f0-9]{32}\.(?:webp|jpg|png))$/))) return serveFile(res, join(UPLOAD_DIR, m[1]), 'public, max-age=31536000, immutable');
+  // Fotos do catálogo inicial (imagens de divulgação das marcas), que vêm junto com o código.
+  if ((m = path.match(/^\/catalogo\/([a-z0-9-]+\.webp)$/))) return serveFile(res, join(import.meta.dirname, '..', 'public', 'catalogo', m[1]), 'public, max-age=604800');
   if ((m = path.match(/^\/exemplo\/([a-z]+)-([0-9a-f]{6})\.svg$/))) {
     const svg = illustration(m[1], m[2]);
     if (!svg) return notFound(res);
@@ -214,6 +217,12 @@ async function handle(req, res) {
   if (path === '/') return page(res, pages.home());
   if (path === '/ofertas') return page(res, pages.listing({ url, offer: true }));
   if (path === '/busca') return page(res, pages.listing({ url }));
+  if (path === '/marcas') return page(res, pages.brandsPage());
+  if (path === '/familias') return page(res, pages.familiesPage());
+  if (/^\/(mais-vendidos|masculinos|femininos|marca\/[a-z0-9-]+|familia\/[a-z0-9-]+)$/.test(path)) {
+    const html = pages.presetListing(url);
+    return html ? page(res, html) : notFound(res);
+  }
   if ((m = path.match(/^\/c\/([a-z0-9-]+)$/))) {
     const category = get('SELECT * FROM categories WHERE slug = ?', m[1]);
     return category ? page(res, pages.listing({ url, category })) : notFound(res);

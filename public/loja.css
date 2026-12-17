@@ -306,3 +306,28 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .flow li { font-size: .9375rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Perfumaria: famílias olfativas, marcas, notas e preço por tamanho */
+.fams { font-size: .8125rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--gold-dark); }
+.price small, .buybar small { flex-basis: 100%; font-size: .875rem; color: var(--soft); }
+.off-inline { font-weight: 700; color: var(--red); }
+.sizes span small { display: block; font-size: .8125rem; font-weight: 400; }
+.sizes input:checked + span small { color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chips a { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-weight: 600; }
+.chips a:hover { border-color: #000; }
+.list-intro { max-width: 44rem; margin-bottom: 1.25rem; color: var(--soft); }
+.index { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
+.index a { display: grid; gap: .25rem; height: 100%; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; }
+.index a:hover { border-color: #000; }
+.index b { font: 800 1.5rem/1.1 var(--cond); }
+.index span, .index small { color: var(--soft); }
+.facts-mini { margin-top: 1rem; display: grid; gap: .125rem; }
+.facts-mini span { color: var(--soft); }
+.fam-list { display: grid; gap: .5rem; margin-top: 1rem; }
+.fam { display: grid; gap: .125rem; padding: .75rem 1rem; background: var(--mist); border-radius: 4px; text-decoration: none; }
+.fam span { color: var(--soft); font-size: .9375rem; }
+.pyramid { display: grid; gap: .75rem; margin-top: 1rem; }
+.pyramid div { padding-left: 1rem; border-left: 3px solid var(--gold); }
+.pyramid dt { font-weight: 700; }
+.pyramid dt small { font-weight: 400; color: var(--soft); }

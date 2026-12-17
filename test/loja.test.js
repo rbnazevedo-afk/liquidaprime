@@ -115,10 +115,12 @@ function notify(o, token = TOKEN) {
 const orderBy = async (url) => (await live.call('/api/admin/pedidos')).data.find((o) => o.link === url);
 
 test('páginas públicas abrem e o nome do produto é escapado', async () => {
-  for (const p of ['/', '/ofertas', '/c/roupas', '/busca?q=tenis', '/carrinho', '/checkout', '/favoritos', '/rastrear', '/sobre', '/privacidade', '/termos', '/trocas-e-devolucoes', '/entrega-e-pagamento', '/sitemap.xml', '/robots.txt', '/admin', '/loja.css', '/exemplo/tenis-c8102e.svg']) {
+  for (const p of ['/', '/ofertas', '/c/perfumes-arabes', '/c/decants', '/busca?q=baunilha', '/mais-vendidos', '/masculinos', '/femininos', '/marcas', '/familias', '/marca/lattafa', '/familia/amadeirado', '/catalogo/asad.webp', '/carrinho', '/checkout', '/favoritos', '/rastrear', '/sobre', '/privacidade', '/termos', '/trocas-e-devolucoes', '/entrega-e-pagamento', '/sitemap.xml', '/robots.txt', '/admin', '/loja.css', '/exemplo/tenis-c8102e.svg']) {
     assert.equal((await demo.call(p)).status, 200, p);
   }
   assert.equal((await demo.call('/nao-existe')).status, 404);
+  assert.equal((await demo.call('/marca/nao-existe')).status, 404);
+  assert.equal((await demo.call('/catalogo/../db.js')).status, 404);
   const { data } = await live.call(`/p/${product.slug}`);
   assert.ok(!data.includes('<b>X</b>'));
 });
@@ -138,8 +140,44 @@ test('vitrine rápida no celular: CSS no HTML liberado pela CSP, fontes própria
   assert.equal(font.headers.get('content-type'), 'font/woff2');
 });
 
+test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tamanho', async () => {
+  const { products } = (await demo.call('/api/admin/produtos')).data;
+  assert.ok(products.length >= 20, 'pelo menos 20 produtos');
+  assert.ok(products.every((p) => p.images[0]?.startsWith('/catalogo/') && p.stock > 0 && p.description && p.family));
+  assert.ok(!(await demo.call('/')).data.includes('Tênis'), 'nada de roupas e tênis');
+  const gg = products.find((p) => p.name === 'Good Girl Eau de Parfum');
+  const full = (await demo.call(`/api/admin/produtos/${gg.id}`)).data;
+  const big = full.variants.find((v) => v.label === '80 ml');
+  assert.equal(big.price, 72900);
+  const q = (await demo.call('/api/carrinho', 'POST', { items: [{ v: big.id, q: 1 }, { v: full.variants[0].id, q: 2 }] })).data;
+  assert.equal(q.subtotal, 72900 + 2 * 39900, 'cada tamanho cobra o próprio preço');
+  const page = (await demo.call(`/p/${gg.slug}`)).data;
+  assert.match(page, /Entenda o perfume/);
+  assert.match(page, /Tuberosa/);
+  const fem = (await demo.call('/femininos')).data;
+  assert.ok(fem.includes('Good Girl') && fem.includes('Hacivat') && !fem.includes('Cool Water'), 'femininos inclui unissex e não masculinos');
+  const gourmand = (await demo.call('/familia/gourmand')).data;
+  assert.ok(gourmand.includes('Yara') && !gourmand.includes('Nautica Voyage'));
+  const decants = (await demo.call('/c/decants')).data;
+  assert.match(decants, /A partir de/);
+
+  // Painel: preço por tamanho, família, gênero e notas.
+  const saved = await demo.call('/api/admin/produtos', 'POST', { name: 'Perfume Teste', brand: 'Marca Teste', category_id: full.category_id, price: 10000, active: true, images: [], gender: 'Feminino',
+    family: ['Floral', 'Inventada <b>'], notes: { topo: 'Pera, Limão', coracao: '', fundo: 'Baunilha' },
+    variants: [{ label: '30 ml', stock: 2, price: 15000, old_price: 18000 }, { label: '100 ml', stock: 2, price: 30000 }] });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  const t = (await demo.call(`/api/admin/produtos/${saved.data.id}`)).data;
+  assert.deepEqual([t.price, t.old_price, t.gender, t.notes.topo], [15000, 18000, 'Feminino', ['Pera', 'Limão']], 'a vitrine mostra o tamanho mais barato');
+  assert.equal((await demo.call(`/api/admin/produtos/${t.id}`, 'PATCH', { price: 1000 })).status, 400, 'preço por tamanho só muda dentro do produto');
+  assert.equal((await demo.call('/api/admin/produtos', 'POST', { ...t, id: undefined, variants: [{ label: '30 ml', stock: 1, price: 15000, old_price: 9000 }] })).status, 400);
+  await demo.call('/api/admin/reajuste', 'POST', { ids: [t.id], percent: 10 });
+  assert.deepEqual((await demo.call(`/api/admin/produtos/${t.id}`)).data.variants.map((v) => v.price), [16500, 33000]);
+  await demo.call(`/api/admin/produtos/${t.id}`, 'DELETE');
+});
+
 test('busca ignora acentos e trata % como texto', async () => {
-  assert.ok((await demo.call('/api/sugestoes?q=tênis')).data.length > 0);
+  assert.ok((await demo.call('/api/sugestoes?q=arabe')).data.length > 0);
+  assert.ok((await demo.call('/api/sugestoes?q=BAUNÍLHA')).data.some((p) => p.name.startsWith('Asad')), 'acha pelas notas do perfume');
   assert.equal((await demo.call('/api/sugestoes?q=%25%25')).data.length, 0);
 });
 
@@ -153,12 +191,12 @@ test('painel exige sessão e recusa pedidos vindos de outro site', async () => {
 
 test('Pix: reserva estoque, confirma pelo aviso assinado e não confirma duas vezes', async () => {
   const before = await stock();
-  const r = await buy({ expected_total: 11990 });
+  const r = await buy({ expected_total: 10990 });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(await stock(), before - 1);
   const o = lastOrder();
   const sent = pb.bodies.at(-1).body;
-  assert.equal(sent.charges[0].amount.value, 11990);
+  assert.equal(sent.charges[0].amount.value, 10990, 'R$ 100 com 10% de desconto no Pix e R$ 19,90 de frete');
   assert.equal(sent.charges[0].payment_method.type, 'PIX');
   assert.deepEqual(sent.notification_urls, ['https://loja.example/webhooks/pagbank']);
   assert.equal(pb.auth.at(-1), `Bearer ${TOKEN}`);
@@ -343,9 +381,9 @@ test('produção: sem exemplos, endereço único e IP informado pela hospedagem'
   assert.equal(r.headers.get('location'), 'https://loja.example/ofertas?x=1');
   assert.equal((await at('//outro.example/x', 'www.loja.example')).headers.get('location'), 'https://loja.example/x');
   const home = await at('/', 'loja.example');
-  assert.match(home.data, /A loja abre em breve/);
+  assert.match(home.data, /Mais vendidos/, 'o catálogo de perfumes também entra em produção');
   assert.ok(!home.data.includes('Modo de teste'));
-  const order = await at('/api/pedidos', 'loja.example', 'POST', { ...customer, method: 'pix', items: [{ v: 1, q: 1 }] });
+  const order = await at('/api/pedidos', 'loja.example', 'POST', { ...customer, method: 'pix', items: [{ v: 99999, q: 1 }] });
   assert.equal(order.status, 400);
   const tryLogin = (ip) => at('/api/admin/entrar', 'loja.example', 'POST', { password: 'x' }, { 'X-Real-IP': ip });
   for (let i = 0; i < 9; i++) await tryLogin('198.51.100.1');
