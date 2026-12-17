@@ -81,8 +81,12 @@ async function refresh(order) {
 
 const shopApi = [
   ['POST', /^\/api\/carrinho$/, ({ body }) => quote(body)],
-  ['GET', /^\/api\/frete$/, ({ url }) => {
-    const r = shippingFor(url.searchParams.get('cep'), Number(url.searchParams.get('total')) || 0);
+  ['GET', /^\/api\/frete$/, async ({ url }) => {
+    // Página do produto: frete do tamanho escolhido (v) na quantidade (q).
+    const v = Number(url.searchParams.get('v'));
+    const item = Number.isSafeInteger(v) && v > 0 ? (await quote({ items: [{ v, q: url.searchParams.get('q') || 1 }] })).lines[0] : null;
+    const total = item ? item.price * item.qty : Number(url.searchParams.get('total')) || 0;
+    const r = await shippingFor(url.searchParams.get('cep'), total, item ? [{ label: item.label, qty: item.qty }] : []);
     if (!r) throw new UserError('CEP não encontrado. Confira os 8 números.');
     return r;
   }],

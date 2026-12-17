@@ -6,6 +6,7 @@ import { db, all, get, run, tx, settings, saveSettings, DEFAULTS, searchText, un
 import { UserError, rateLimit, digits, normalize } from './util.js';
 import { STATUS, itemsOf, cancelOrder, markPaid, syncOrder } from './orders.js';
 import { paymentsReady, PRODUCTION, BASE_URL } from './payments.js';
+import { freteReady, freteToken } from './frete.js';
 
 const COOKIE = 'lp_admin';
 const SESSION_MS = 7 * 86_400_000;
@@ -166,6 +167,12 @@ function cleanSettings(b) {
   if ('installments_free' in b) out.installments_free = int(b.installments_free, 1, 12, 'Parcelas sem juros');
   const max = out.installments_max ?? settings().installments_max;
   if ((out.installments_free ?? settings().installments_free) > max) throw new UserError('As parcelas sem juros não podem passar do máximo de parcelas.');
+  if ('origin_cep' in b) {
+    const c = digits(b.origin_cep);
+    if (c && c.length !== 8) throw new UserError('O CEP de origem precisa ter 8 números.');
+    out.origin_cep = c;
+  }
+  if ('handling_days' in b) out.handling_days = int(b.handling_days, 0, 30, 'Dias para postar');
   if ('free_shipping' in b) out.free_shipping = int(b.free_shipping, 0, 100_000_000, 'Frete grátis');
   if ('shipping' in b) {
     out.shipping = {};
@@ -191,7 +198,8 @@ function overview() {
       { ok: paymentsReady, text: 'Conectar a conta do PagBank', help: 'Preencha PAGBANK_TOKEN no arquivo .env ou na hospedagem. O passo a passo está no LEIA-ME.' },
       { ok: !get('SELECT 1 FROM products WHERE example = 1'), text: 'Trocar os produtos de exemplo pelos reais', tab: 'produtos' },
       { ok: Boolean(s.cnpj && s.legal_name && s.address && s.email), text: 'Informar razão social, CNPJ, endereço e e-mail', help: 'A lei do comércio eletrônico exige esses dados no site.', tab: 'config' },
-      { ok: Boolean(s.shipping_reviewed), text: 'Conferir o valor e o prazo do frete por região', help: 'Os valores atuais são só um exemplo.', tab: 'config' },
+      { ok: freteReady(), text: 'Ligar o frete do SuperFrete', help: 'Coloque SUPERFRETE_TOKEN na hospedagem e o CEP de onde saem as encomendas em Configurações, Frete.', tab: 'config' },
+      { ok: Boolean(s.shipping_reviewed), text: 'Conferir a tabela fixa de frete por região', help: 'Ela só é usada se o SuperFrete não responder.', tab: 'config' },
       { ok: BASE_URL.startsWith('https://') && PRODUCTION, text: 'Publicar em um endereço próprio com https', help: 'Preencha BASE_URL e NODE_ENV=production na hospedagem.' },
     ],
   };
@@ -348,6 +356,6 @@ export const adminRoutes = [
   ['GET', /^\/api\/admin\/avaliacoes$/, () => all('SELECT r.*, p.name AS product FROM reviews r JOIN products p ON p.id = r.product_id ORDER BY r.approved, r.id DESC LIMIT 200')],
   ['PATCH', /^\/api\/admin\/avaliacoes\/(\d+)$/, ({ params, body }) => { run('UPDATE reviews SET approved = ? WHERE id = ?', body.approved ? 1 : 0, Number(params[0])); return { ok: true }; }],
 
-  ['GET', /^\/api\/admin\/config$/, () => ({ ...settings(), payments_ready: paymentsReady })],
+  ['GET', /^\/api\/admin\/config$/, () => ({ ...settings(), payments_ready: paymentsReady, frete_ready: freteReady(), frete_token: freteToken })],
   ['PUT', /^\/api\/admin\/config$/, ({ body }) => { saveSettings(cleanSettings(body)); return { ok: true }; }],
 ];

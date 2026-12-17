@@ -138,7 +138,12 @@ document.addEventListener('input', (e) => {
   if (mask && e.inputType !== 'deleteContentBackward') e.target.value = mask(digits(e.target.value));
 });
 
-const shipText = (s) => `${s.price ? brl(s.price) : 'Frete grátis'} para ${s.uf}, em até ${s.days} dias úteis`;
+const shipText = (s) => (s.options?.length > 1
+  ? `Para ${s.uf}: ${s.options.map((o) => `${o.name} ${o.price ? brl(o.price) : 'grátis'} (até ${o.days} dias úteis)`).join(', ')}`
+  : `${s.price ? brl(s.price) : 'Frete grátis'} para ${s.uf}, em até ${s.days} dias úteis`);
+// Opções de envio (PAC, SEDEX, Mini Envios) para a pessoa escolher; a escolha fica guardada.
+const shipChoice = () => store.get('frete', '');
+const shipOptionsHtml = (s) => (s?.options?.length > 1 ? `<fieldset class="ship-opts"><legend>Forma de envio</legend>${s.options.map((o) => `<label><input type="radio" name="ship" value="${o.service}" ${o.service === s.service ? 'checked' : ''}> ${esc(o.name)}: ${o.price ? brl(o.price) : 'grátis'}, até ${o.days} dias úteis</label>`).join('')}</fieldset>` : '');
 
 // ---------- Página do produto ----------
 const product = $('[data-product]');
@@ -196,7 +201,8 @@ if (product) {
     e.preventDefault();
     const out = $('p', ship);
     try {
-      const r = await api(`/api/frete?cep=${digits(ship.cep.value)}&total=${ship.dataset.ship}`);
+      const v = form && $('input[name=v]:checked', form);
+      const r = await api(`/api/frete?cep=${digits(ship.cep.value)}&total=${ship.dataset.ship}${v ? `&v=${v.value}&q=${form.q.value}` : ''}`);
       store.set('cep', ship.cep.value);
       out.className = ''; out.textContent = shipText(r);
     } catch (err) { out.className = 'err'; out.textContent = err.message; }
@@ -220,7 +226,7 @@ if (cartPage) {
     const empty = '<div class="empty"><h2>Seu carrinho está vazio</h2><p>Os produtos que você adicionar aparecem aqui.</p><a class="btn dark" href="/ofertas">Ver ofertas</a></div>';
     if (!items.length) { body.innerHTML = empty; return; }
     let q;
-    try { q = await api('/api/carrinho', { items, cep: store.get('cep', ''), coupon: store.get('cupom', '') }); } catch (e) {
+    try { q = await api('/api/carrinho', { items, cep: store.get('cep', ''), coupon: store.get('cupom', ''), ship: shipChoice() }); } catch (e) {
       body.innerHTML = `<p class="err">${esc(e.message)}</p><button class="btn line" data-retry>Tentar de novo</button>`;
       $('[data-retry]').addEventListener('click', draw);
       return;
@@ -235,13 +241,16 @@ if (cartPage) {
       <strong>${brl(l.price * (l.qty || 1))}</strong></li>`).join('')}</ul>
       <aside class="sum"><h2>Resumo</h2>${totalsHtml(q)}
       ${q.missing_for_free ? `<p class="fine">Faltam ${brl(q.missing_for_free)} para o frete grátis.</p>` : ''}
-      <form data-cep><label for="c-cep">CEP</label><div class="mini"><input id="c-cep" name="cep" inputmode="numeric" maxlength="9" value="${esc(store.get('cep', ''))}"><button class="btn line">Calcular</button></div>${q.shipping ? `<p class="fine">${esc(shipText(q.shipping))}</p>` : store.get('cep', '') ? '<p class="err">CEP não encontrado.</p>' : ''}</form>
+      <form data-cep><label for="c-cep">CEP</label><div class="mini"><input id="c-cep" name="cep" inputmode="numeric" maxlength="9" value="${esc(store.get('cep', ''))}"><button class="btn line">Calcular</button></div>${q.shipping ? (shipOptionsHtml(q.shipping) || `<p class="fine">${esc(shipText(q.shipping))}</p>`) : store.get('cep', '') ? '<p class="err">CEP não encontrado.</p>' : ''}</form>
       <form data-coupon><label for="c-cup">Cupom de desconto</label><div class="mini"><input id="c-cup" name="coupon" maxlength="30" value="${esc(store.get('cupom', ''))}"><button class="btn line">Aplicar</button></div>${q.coupon?.error ? `<p class="err">${esc(q.coupon.error)}</p>` : ''}</form>
       <a class="btn gold" href="/checkout" data-next>Continuar para pagamento</a><a class="btn" href="/">Continuar comprando</a></aside></div>`;
     const blocked = q.lines.some((l) => l.qty < l.wanted);
     $('[data-next]').addEventListener('click', (e) => { if (blocked) { e.preventDefault(); toast('Ajuste os itens em vermelho para continuar.'); } });
   };
-  body.addEventListener('change', (e) => { if (e.target.dataset.q) { cart.set(Number(e.target.dataset.q), Number(e.target.value)); draw(); } });
+  body.addEventListener('change', (e) => {
+    if (e.target.dataset.q) { cart.set(Number(e.target.dataset.q), Number(e.target.value)); draw(); }
+    if (e.target.name === 'ship') { store.set('frete', Number(e.target.value)); draw(); }
+  });
   body.addEventListener('click', (e) => { if (e.target.dataset.del) { cart.set(Number(e.target.dataset.del), 0); draw(); } });
   body.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -268,11 +277,12 @@ if (checkout) {
     const items = cart.items();
     if (!items.length) { location.replace('/carrinho'); return; }
     try {
-      const q = await api('/api/carrinho', { items, cep: field('cep').value, coupon: store.get('cupom', ''), method: payMethod() });
+      const q = await api('/api/carrinho', { items, cep: field('cep').value, coupon: store.get('cupom', ''), method: payMethod(), ship: shipChoice() });
       if (mine !== turn) return;
       quote = q;
       $('[data-sum]').innerHTML = q.lines.map((l) => `<p class="line-mini"><span>${l.qty}x ${esc(l.name)} (${esc(l.label)})</span><span>${brl(l.price * l.qty)}</span></p>`).join('') + totalsHtml(q)
-        + (q.shipping ? `<p class="fine">Entrega em até ${q.shipping.days} dias úteis depois da aprovação.</p>` : '')
+        + shipOptionsHtml(q.shipping)
+        + (q.shipping ? `<p class="fine">${q.shipping.name ? `${esc(q.shipping.name)}: entrega` : 'Entrega'} em até ${q.shipping.days} dias úteis depois da aprovação.</p>` : '')
         + (q.coupon?.error ? `<p class="err">Cupom ${esc(q.coupon.code)}: ${esc(q.coupon.error)}</p>` : '');
     } catch (e) { err.textContent = e.message; }
     btn.textContent = payMethod() === 'pix' ? 'Pagar com Pix' : 'Pagar com cartão';
@@ -292,6 +302,7 @@ if (checkout) {
   field('cep').value = store.get('cep', '');
   field('cep').addEventListener('input', lookup);
   form.addEventListener('change', (e) => { if (e.target.name === 'method') refresh(); });
+  $('[data-sum]').addEventListener('change', (e) => { if (e.target.name === 'ship') { store.set('frete', Number(e.target.value)); refresh(); } });
   form.addEventListener('input', (e) => e.target.removeAttribute('aria-invalid'));
   if (field('cep').value) lookup(); else refresh();
 
@@ -307,7 +318,7 @@ if (checkout) {
     btn.textContent = 'Criando seu pedido';
     const data = Object.fromEntries(new FormData(form));
     try {
-      const r = await api('/api/pedidos', { ...data, items: cart.items(), coupon: quote.coupon?.error ? '' : store.get('cupom', ''), expected_total: quote.total });
+      const r = await api('/api/pedidos', { ...data, items: cart.items(), coupon: quote.coupon?.error ? '' : store.get('cupom', ''), ship: quote.shipping.service ?? '', expected_total: quote.total });
       cart.save([]);
       store.set('cupom', '');
       location.href = r.url;

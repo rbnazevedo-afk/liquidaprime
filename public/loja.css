@@ -337,3 +337,6 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
 .pyramid div { padding-left: 1rem; border-left: 3px solid var(--gold); }
 .pyramid dt { font-weight: 700; }
 .pyramid dt small { font-weight: 400; color: var(--soft); }
+.ship-opts { border: 0; padding: 0; margin: .75rem 0 0; }
+.ship-opts legend { font-weight: 700; margin-bottom: .25rem; }
+.ship-opts label { display: flex; gap: .5rem; align-items: center; padding: .375rem 0; font-size: .9375rem; }
