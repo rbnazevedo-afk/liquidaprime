@@ -45,12 +45,18 @@ function login(setup = false) {
       <label>Nova senha<input type="password" name="password" autocomplete="new-password" minlength="10" required><small>Pelo menos 10 caracteres.</small></label>
       <p class="err" role="alert"></p><button class="btn main">Criar senha e entrar</button></form>`
     : `<form class="login"><h1>Painel da loja</h1><label>Senha<input type="password" name="password" autocomplete="current-password" required></label>
+      <label hidden data-code>Código do app do celular<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"><small>Abra o app autenticador e digite os 6 números de LiquidaPrime.</small></label>
       <p class="err" role="alert"></p><button class="btn main">Entrar</button></form>`;
   $('input').focus();
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target.elements;
-    try { await api(setup ? 'criar' : 'entrar', 'POST', { code: f.code?.value, password: f.password.value }); shell(); } catch (ex) { $('.err').textContent = ex.message; }
+    try {
+      const r = await api(setup ? 'criar' : 'entrar', 'POST', { code: f.code?.value, password: f.password.value });
+      // Senha certa e verificação em 2 etapas ligada: falta o código do celular.
+      if (r.need_code) { $('[data-code]').hidden = false; f.code.required = true; f.code.focus(); $('.err').textContent = ''; return; }
+      shell();
+    } catch (ex) { $('.err').textContent = ex.message; }
   });
 }
 
@@ -396,6 +402,10 @@ async function config(main) {
   <form data-set><section><h2>Redes sociais e WhatsApp</h2><p class="hint">Deixe vazio para esconder o botão.</p><div class="two">${f('whatsapp', 'WhatsApp', 'Com 55 e DDD, só números.')}${f('instagram', 'Instagram')}${f('tiktok', 'TikTok')}${f('facebook', 'Facebook')}${f('youtube', 'YouTube')}${f('x', 'X')}</div><button class="btn main">Salvar redes</button></section></form>
   <form data-set data-ship><section><h2>Frete</h2><p class="hint">${s.frete_ready ? 'SuperFrete ligado: o cliente escolhe PAC, SEDEX ou Mini Envios, com o preço calculado na hora. Peso: 1 ml = 1 g.' : s.frete_token ? 'Falta o CEP de origem para ligar o SuperFrete.' : 'SuperFrete desligado: falta colocar SUPERFRETE_TOKEN na hospedagem (veja o LEIA-ME). Enquanto isso vale a tabela abaixo.'}</p><div class="two">${f('origin_cep', 'CEP de onde saem as encomendas', '', 'inputmode="numeric" maxlength="9"')}${f('handling_days', 'Dias para postar', 'Somados ao prazo dos Correios.', 'type="number" min="0" max="30"')}<label>Valor a mais em cada envio (R$)<input name="shipping_extra" class="money" inputmode="decimal" value="${toInput(s.shipping_extra)}" placeholder="0,00"><small>Somado ao preço do SuperFrete, para embalagem e outros custos.</small></label></div><h3>Tabela fixa por região</h3><p class="hint">Usada só quando o SuperFrete está desligado ou não responde.</p><table><thead><tr><th>Região</th><th>Valor (R$)</th><th>Prazo (dias úteis)</th></tr></thead><tbody>${Object.entries(regions).map(([k, n]) => `<tr><td>${n}</td><td><input class="money" name="p_${k}" inputmode="decimal" value="${(s.shipping[k].price / 100).toFixed(2).replace('.', ',')}" aria-label="Frete ${n}"></td><td><input class="num" name="d_${k}" type="number" min="1" value="${s.shipping[k].days}" aria-label="Prazo ${n}"></td></tr>`).join('')}</tbody></table><label>Frete grátis a partir de (R$)<input name="free" class="money" inputmode="decimal" value="${toInput(s.free_shipping)}" placeholder="Não oferecer"></label><button class="btn main">Salvar frete</button></section></form>
   <form data-set><section><h2>Pagamento</h2><p class="hint">${s.payments_ready ? 'PagBank conectado.' : 'O PagBank ainda não está conectado. Veja o passo a passo no LEIA-ME.'}</p><div class="two">${f('pix_discount', 'Desconto no Pix (%)', 'Use 0 para não dar desconto.', 'type="number" min="0" max="50"')}${f('installments_max', 'Máximo de parcelas', '', 'type="number" min="1" max="12"')}${f('installments_free', 'Parcelas sem juros', 'Até este número de parcelas, os juros ficam por conta da loja no PagBank. 1 = cliente paga os juros.', 'type="number" min="1" max="12"')}</div><button class="btn main">Salvar pagamento</button></section></form>
+  <section data-2fa><h2>Verificação em 2 etapas</h2>${s.two_factor_off ? '<p class="warn"><b>Desligada pela variável ADMIN_2FA_OFF na hospedagem.</b> Apague essa variável na Railway assim que recuperar o acesso.</p>' : ''}
+  ${s.two_factor
+    ? `<p class="hint">Ligada: além da senha, o painel pede o código do app do celular.</p><form data-2fa-off><div class="two"><label>Senha<input type="password" name="password" autocomplete="current-password" required></label><label>Código do app<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label></div><button class="btn">Desligar</button></form>`
+    : '<p class="hint">Além da senha, o painel passa a pedir um código de 6 números que muda a cada 30 segundos no seu celular. Quem descobrir a senha não consegue entrar.</p><button class="btn main" data-2fa-start>Ligar</button><div data-2fa-steps></div>'}</section>
   <form data-pass><section><h2>Senha do painel</h2><div class="two"><label>Senha atual<input type="password" name="current" autocomplete="current-password" required></label><label>Nova senha<input type="password" name="password" autocomplete="new-password" minlength="10" required><small>Pelo menos 10 caracteres.</small></label></div><button class="btn">Trocar senha</button></section></form></div>`;
   $$('[data-set]', main).forEach((form) => form.addEventListener('submit', guard(async (e) => {
     e.preventDefault();
@@ -408,6 +418,28 @@ async function config(main) {
     await api('config', 'PUT', patch);
     toast('Configurações salvas.');
   })));
+  $('[data-2fa-start]', main)?.addEventListener('click', guard(async (e) => {
+    const k = await api('2etapas/chave', 'POST', {});
+    e.target.hidden = true;
+    $('[data-2fa-steps]', main).innerHTML = `<ol class="steps"><li>No celular, instale o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b>.</li>
+      <li>No app, toque em <b>+</b> e escolha <b>Inserir chave de configuração</b> (ou "Digitar chave"). Nome: <b>LiquidaPrime</b>. Chave: <code class="key">${esc(k.secret.match(/.{4}/g).join(' '))}</code> Tipo: <b>baseado em tempo</b>. No celular, este link também abre o app: <a href="${esc(k.uri)}">adicionar ao autenticador</a>.</li>
+      <li>Digite abaixo o código de 6 números que aparece no app e a senha do painel.</li></ol>
+      <form data-2fa-on><div class="two"><label>Código do app<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label><label>Senha do painel<input type="password" name="password" autocomplete="current-password" required></label></div><button class="btn main">Confirmar e ligar</button></form>`;
+    $('[data-2fa-on]', main).addEventListener('submit', guard(async (ev) => {
+      ev.preventDefault();
+      const x = ev.target.elements;
+      await api('2etapas/ligar', 'POST', { secret: k.secret, code: x.code.value, password: x.password.value });
+      toast('Verificação em 2 etapas ligada. Guarde o celular com cuidado.');
+      go('config');
+    }));
+  }));
+  $('[data-2fa-off]', main)?.addEventListener('submit', guard(async (e) => {
+    e.preventDefault();
+    const x = e.target.elements;
+    await api('2etapas/desligar', 'POST', { password: x.password.value, code: x.code.value });
+    toast('Verificação em 2 etapas desligada.');
+    go('config');
+  }));
   $('[data-pass]', main).addEventListener('submit', guard(async (e) => { e.preventDefault(); const x = e.target.elements; await api('senha', 'POST', { current: x.current.value, password: x.password.value }); e.target.reset(); toast('Senha trocada. Outros aparelhos precisam entrar de novo.'); }));
 }
 

@@ -80,6 +80,8 @@ addColumn('products', 'notes', "TEXT NOT NULL DEFAULT ''"); // pirâmide olfativ
 addColumn('variants', 'price', 'INTEGER'); // preço do tamanho; vazio = preço do produto
 addColumn('variants', 'old_price', 'INTEGER');
 addColumn('orders', 'emailed', "TEXT NOT NULL DEFAULT ''"); // avisos já mandados por e-mail, ex.: "pago;enviado;"
+addColumn('admin', 'totp', "TEXT NOT NULL DEFAULT ''"); // chave da verificação em 2 etapas (app autenticador); vazio = desligada
+addColumn('admin', 'totp_step', 'INTEGER NOT NULL DEFAULT 0'); // último código aceito, para não aceitar o mesmo duas vezes
 addColumn('orders', 'shipping_service', "TEXT NOT NULL DEFAULT ''"); // PAC, SEDEX ou Mini Envios (frete pelo SuperFrete)
 
 const cache = new Map();
