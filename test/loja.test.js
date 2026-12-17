@@ -643,3 +643,13 @@ test('vitrine: card mostra o ml e só a linha do Pix', async () => {
   assert.match(list, /<p class="ml">50, 100 e 200 ml<\/p>/);
   assert.match(cards.join(''), /no Pix<\/b>/);
 });
+
+test('vitrine: home com no máximo 4 prateleiras e sem perfume repetido', async () => {
+  const shop = await startShop();
+  const home = (await shop.call('/')).data;
+  const grids = home.match(/<div class="grid">[\s\S]*?<\/div>\s*<\/section>/g) ?? [];
+  assert.ok(grids.length >= 1 && grids.length <= 4, `${grids.length} prateleiras`);
+  const links = [...home.matchAll(/<h3><a href="(\/p\/[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(links).size, links.length, 'nenhum perfume repetido na home');
+  assert.ok(!home.includes('class="podium"'));
+});

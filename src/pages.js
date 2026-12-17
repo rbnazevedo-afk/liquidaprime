@@ -157,11 +157,16 @@ export const grid = (items, eager = 0) => html`<div class="grid">${items.map((p,
 
 // ---------- Início ----------
 export function home() {
-  const deals = listProducts({ offer: true, sort: 'desconto', limit: 11 }).items.filter((p) => p.stock);
-  const podium = deals.length >= 3 ? deals.slice(0, 3) : [];
-  const onPodium = new Set(podium.map((p) => p.id));
   const cats = categories().filter((c) => c.n > 0);
   const s = settings();
+  // No máximo 4 prateleiras e nenhum perfume repetido entre elas (pedido do Ruben, 17/12).
+  const seen = new Set();
+  const take = (list) => { const items = list.filter((p) => p.stock && !seen.has(p.id)).slice(0, 4); items.forEach((p) => seen.add(p.id)); return items; };
+  const shelves = [];
+  const add = (title, href, items) => { if (shelves.length < 4 && items.length) shelves.push({ title, href, items }); };
+  add('Ofertas', '/ofertas', take(listProducts({ offer: true, sort: 'desconto', limit: 16 }).items));
+  add('Mais vendidos', '/mais-vendidos', take(listProducts({ sort: 'vendidos', limit: 16 }).items));
+  for (const c of cats) add(c.name, `/c/${c.slug}`, take(listProducts({ category: c.slug, limit: 16 }).items));
   return layout({
     path: '/',
     jsonld: BASE_URL ? [{
@@ -173,29 +178,19 @@ export function home() {
     }] : [],
     body: html`
 <section class="hero"><div class="wrap hero-in">
-  <div class="hero-text"><h1>${podium.length ? 'Os maiores descontos no pódio' : 'Perfumes originais com preço justo'}</h1>
-    <p>Perfumes árabes, importados e de nicho, body splash e hidratantes. 100% originais, com envio para todo o Brasil.</p>
-    ${cats.length > 0 && html`<a class="btn dark" href="${deals.length ? '/ofertas' : '/busca'}">${deals.length ? 'Ver todas as ofertas' : 'Ver produtos'}</a>`}</div>
-  ${podium.length > 0 && html`<ol class="podium">${podium.map((p, i) => html`<li class="p${i + 1}">
-    <a href="/p/${p.slug}"><span class="pod-pic"><img src="${p.images[0] ?? '/icone.svg'}" alt="" width="400" height="400"></span>
-    <span class="step"><b class="place" aria-label="${i + 1}º lugar">${i + 1}</b><span class="pod-off">${p.off}% off</span><span class="pod-name">${p.name}</span><strong>${brl(p.price)}</strong></span></a></li>`)}</ol>`}
+  <h1>Perfumes originais com preço justo</h1>
+  ${cats.length > 0 && html`<ul class="chips quick" aria-label="Categorias">${cats.map((c) => html`<li><a href="/c/${c.slug}">${c.name}</a></li>`)}<li><a href="/familias">Famílias olfativas</a></li></ul>`}
 </div></section>
-<section class="wrap facts"><ul>
+${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
+${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 2 : 0)}</section>
+${i === 0 && html`<section class="wrap facts"><ul>
   <li>${icon('seal')}<span><b>Produtos originais</b> de marcas conhecidas</span></li>
   <li>${icon('lock')}<span><b>Pix ou cartão</b> processados pelo PagBank</span></li>
   <li>${icon('back')}<span><b>7 dias para devolver</b> depois de receber</span></li>
   <li>${icon('truck')}<span><b>Todo o Brasil</b>, com prazo calculado pelo CEP</span></li>
-</ul></section>
-${deals.length > podium.length && html`<section class="wrap shelf"><div class="shelf-h"><h2>Mais ofertas</h2><a href="/ofertas">Ver todas</a></div>${grid(deals.filter((p) => !onPodium.has(p.id)).slice(0, 4))}</section>`}
-${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Mais vendidos</h2><a href="/mais-vendidos">Ver todos</a></div>${grid(listProducts({ sort: 'vendidos', limit: 4 }).items)}</section>
-<section class="wrap shelf"><div class="shelf-h"><h2>Escolha pela família olfativa</h2><a href="/familias">O que é cada uma</a></div><ul class="chips">${families().map((f) => html`<li><a href="/familia/${slugify(f.name)}">${f.name}</a></li>`)}</ul></section>`}
-${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
-${cats.map((c) => {
-    const items = listProducts({ category: c.slug, limit: 4 }).items;
-    return html`<section class="wrap shelf"><div class="shelf-h"><h2>${c.name}</h2><a href="/c/${c.slug}">Ver tudo em ${c.name}</a></div>${grid(items)}</section>`;
-  })}
-${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Marcas</h2><a href="/marcas">Ver todas</a></div><ul class="chips">${brands().map((b) => html`<li><a href="/marca/${slugify(b.name)}">${b.name}</a></li>`)}</ul></section>`}
-<section class="wrap shelf" data-recent hidden><div class="shelf-h"><h2>Vistos por você</h2></div><div class="grid"></div></section>`,
+</ul></section>`}`)}
+${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Escolha pela família olfativa</h2><a href="/familias">O que é cada uma</a></div><ul class="chips">${families().map((f) => html`<li><a href="/familia/${slugify(f.name)}">${f.name}</a></li>`)}</ul></section>
+<section class="wrap shelf"><div class="shelf-h"><h2>Marcas</h2><a href="/marcas">Ver todas</a></div><ul class="chips">${brands().map((b) => html`<li><a href="/marca/${slugify(b.name)}">${b.name}</a></li>`)}</ul></section>`}`,
   });
 }
 
