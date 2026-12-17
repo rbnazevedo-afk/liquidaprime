@@ -361,6 +361,7 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chips a { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-weight: 600; }
 .chips a:hover { border-color: #000; }
+.empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 .list-intro { max-width: 44rem; margin-bottom: 1.25rem; color: var(--soft); }
 .index { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
 .index a { display: grid; gap: .25rem; height: 100%; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; }

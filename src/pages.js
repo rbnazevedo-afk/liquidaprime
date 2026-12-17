@@ -156,6 +156,9 @@ export function card(p, eager = false) {
 export const grid = (items, eager = 0) => html`<div class="grid">${items.map((p, i) => card(p, i < eager))}</div>`;
 
 // ---------- Início ----------
+// Nomes curtos das categorias nos atalhos da home. O nome completo continua no título da página da categoria.
+const SHORT_CAT = { 'perfumes-arabes': 'Árabes', nicho: 'Nicho', importados: 'Importados', 'body-splash-e-hidratantes': 'Body splash e hidratantes' };
+
 export function home() {
   const cats = categories().filter((c) => c.n > 0);
   const s = settings();
@@ -178,18 +181,18 @@ export function home() {
     }] : [],
     body: html`
 <section class="hero"><div class="wrap hero-in">
-  <h1>Perfumes originais com preço justo</h1>
-  ${cats.length > 0 && html`<ul class="chips quick" aria-label="Categorias">${cats.map((c) => html`<li><a href="/c/${c.slug}">${c.name}</a></li>`)}<li><a href="/familias">Famílias olfativas</a></li></ul>`}
+  <h1>Perfumes originais, do árabe ao nicho</h1>
+  ${cats.length > 0 && html`<ul class="chips quick" aria-label="Categorias">${cats.map((c) => html`<li><a href="/c/${c.slug}">${SHORT_CAT[c.slug] ?? c.name}</a></li>`)}<li><a href="/familias">Famílias olfativas</a></li></ul>`}
 </div></section>
 ${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
 ${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 2 : 0)}</section>
 ${i === 0 && html`<section class="wrap facts"><ul>
   <li>${icon('seal')}<span><b>Produtos originais</b> de marcas conhecidas</span></li>
-  <li>${icon('lock')}<span><b>Pix ou cartão</b> processados pelo PagBank</span></li>
+  <li>${icon('lock')}<span>${s.pix_discount > 0 ? html`<b>${s.pix_discount}% de desconto no Pix</b> ou cartão pelo PagBank` : html`<b>Pix ou cartão</b> pelo PagBank`}</span></li>
   <li>${icon('back')}<span><b>7 dias para devolver</b> depois de receber</span></li>
   <li>${icon('truck')}<span><b>Todo o Brasil</b>, com prazo calculado pelo CEP</span></li>
 </ul></section>`}`)}
-${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Escolha pela família olfativa</h2><a href="/familias">O que é cada uma</a></div><ul class="chips">${families().map((f) => html`<li><a href="/familia/${slugify(f.name)}">${f.name}</a></li>`)}</ul></section>
+${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Escolha pela família olfativa</h2><a href="/familias">Ver todas</a></div><ul class="chips">${families().map((f) => html`<li><a href="/familia/${slugify(f.name)}">${f.name}</a></li>`)}</ul></section>
 <section class="wrap shelf"><div class="shelf-h"><h2>Marcas</h2><a href="/marcas">Ver todas</a></div><ul class="chips">${brands().map((b) => html`<li><a href="/marca/${slugify(b.name)}">${b.name}</a></li>`)}</ul></section>`}`,
   });
 }
@@ -288,7 +291,9 @@ ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
 </form>
 <div class="list-main">
 ${chips.length > 0 && html`<ul class="fchips" aria-label="Filtros escolhidos">${chips.map(([t, href]) => html`<li><a href="${href}" aria-label="Tirar filtro ${t}">${t} ${icon('close')}</a></li>`)}<li><a class="clear" href="${clearAll}">Limpar tudo</a></li></ul>`}
-${items.length ? grid(items, 4) : html`<div class="empty"><h2>Nenhum produto encontrado</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : 'Tente outra palavra ou pergunte no WhatsApp: pode haver perfumes que ainda não estão no site.'}</p><a class="btn dark" href="${waLink(q ? `Olá! Vocês têm ${q}?` : 'Olá! Procuro um perfume.')}" target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>`}
+${items.length ? grid(items, 4) : html`<div class="empty"><h2>${q ? `Não achamos "${q}"` : 'Nenhum perfume encontrado'}</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : q ? 'Confira se está escrito certo, veja as marcas ou pergunte no WhatsApp: pode haver perfumes que ainda não estão no site.' : 'Veja as marcas ou pergunte no WhatsApp.'}</p>
+  <p class="empty-acts"><a class="btn line" href="/marcas">Ver as marcas</a>${settings().whatsapp && html`<a class="btn dark" href="${waLink(q ? `Olá! Vocês têm ${q}?` : 'Olá! Procuro um perfume.')}" target="_blank" rel="noopener">Perguntar no WhatsApp</a>`}</p></div>
+  ${!filtered && html`<section class="shelf"><div class="shelf-h"><h2>Mais vendidos</h2><a href="/mais-vendidos">Ver todos</a></div>${grid(listProducts({ sort: 'vendidos', limit: 4 }).items.filter((p) => p.stock))}</section>`}`}
 ${pages > 1 && html`<nav class="pages" aria-label="Páginas">${page > 1 && html`<a href="${link(page - 1)}">Anterior</a>`}<span>Página ${page} de ${pages}</span>${page < pages && html`<a href="${link(page + 1)}">Próxima</a>`}</nav>`}
 </div>
 </div>
@@ -372,20 +377,20 @@ export function productPage(p) {
       <div class="buy-btns"><button class="btn gold" name="go" value="1">Comprar agora</button><button class="btn line">Adicionar ao carrinho</button></div>
     </form>` : html`<p class="soldout">Esgotado no momento</p>`}
     <div class="side-acts"><button data-fav="${p.id}" aria-pressed="false">${icon('heart')}<span>Favoritar</span></button><button data-share>${icon('share')}<span>Compartilhar</span></button>
-      ${s.whatsapp && html`<a href="${waLink(`Olá! Tenho uma dúvida sobre: ${p.name}`)}" target="_blank" rel="noopener">${icon('whatsapp')}<span>Tirar dúvida</span></a>`}</div>
+      ${s.whatsapp && html`<a href="${waLink(`Olá! Tenho uma dúvida sobre: ${p.name}`)}" target="_blank" rel="noopener">${icon('whatsapp')}<span>Dúvidas? Fale no WhatsApp</span></a>`}</div>
     <form class="ship" data-ship="${p.price}"><label for="cep">Calcule o frete e o prazo</label><div><input id="cep" name="cep" inputmode="numeric" autocomplete="postal-code" placeholder="Seu CEP" maxlength="9" required><button class="btn line">Calcular</button></div><p aria-live="polite"></p></form>
     <ul class="promises"><li>${icon('back')} Devolva em até 7 dias depois de receber. <a href="/trocas-e-devolucoes">Como funciona</a></li><li>${icon('lock')} Pagamento processado pelo PagBank.</li></ul>
   </div>
 </div>
-${(p.notes || p.families.length > 0) && html`<section class="desc scent"><h2>Entenda o perfume</h2>
+${(p.notes || p.families.length > 0) && html`<section class="desc scent"><h2>Como é o cheiro</h2>
   ${p.families.length > 0 && html`<div class="fam-list">${p.families.map((f) => html`<a class="fam" href="/familia/${slugify(f)}"><b>${f}</b><span>${FAMILY_TEXT[f] ?? ''}</span></a>`)}</div>`}
   ${p.notes && html`<p>As notas mudam com o tempo na pele: primeiro você sente as de saída, depois as de coração, e as de fundo ficam por mais horas.</p>
   <dl class="pyramid">${[['topo', 'Notas de saída', 'os primeiros minutos'], ['coracao', 'Notas de coração', 'depois de meia hora'], ['fundo', 'Notas de fundo', 'o que fica por horas']]
     .filter(([k]) => p.notes[k]?.length).map(([k, t, when]) => html`<div><dt>${t} <small>${when}</small></dt><dd>${p.notes[k].join(', ')}</dd></div>`)}</dl>`}
 </section>`}
 ${p.description && html`<section class="desc"><h2>Sobre o produto</h2>${p.description.split(/\n{2,}/).map((t) => html`<p>${t.split('\n').flatMap((l, i) => i ? [raw('<br>'), l] : [l])}</p>`)}</section>`}
-<section class="reviews" id="avaliacoes"><h2>Avaliações</h2>${reviews.length ? html`<ul>${reviews.map((r) => html`<li><span class="stars"><i aria-label="Nota ${r.rating} de 5">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</i></span>${r.text && html`<p>${r.text}</p>`}<small>${r.name}, compra verificada em ${new Date(r.created).toLocaleDateString('pt-BR')}</small></li>`)}</ul>` : html`<p>Ninguém avaliou ainda. Só quem comprou e recebeu o produto pode avaliar.</p>`}</section>
-${related.length > 0 && html`<section class="shelf"><div class="shelf-h"><h2>Veja também</h2><a href="/c/${p.category_slug}">Ver tudo em ${p.category}</a></div>${grid(related)}</section>`}
+<section class="reviews" id="avaliacoes"><h2>Avaliações</h2>${reviews.length ? html`<ul>${reviews.map((r) => html`<li><span class="stars"><i aria-label="Nota ${r.rating} de 5">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</i></span>${r.text && html`<p>${r.text}</p>`}<small>${r.name}, compra verificada em ${new Date(r.created).toLocaleDateString('pt-BR')}</small></li>`)}</ul>` : html`<p>Ainda sem avaliações. Só quem comprou pode avaliar.</p>`}</section>
+${related.length > 0 && html`<section class="shelf"><div class="shelf-h"><h2>Veja também</h2><a href="/c/${p.category_slug}">Ver todos</a></div>${grid(related)}</section>`}
 </div>
 ${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`<small>A partir de</small>`}<strong>${brl(p.price)}</strong><small>${installmentText(p.price)}</small></span><button class="btn gold" data-buybar>Comprar agora</button></div>`}` });
 }
