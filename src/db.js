@@ -65,6 +65,9 @@ CREATE TABLE IF NOT EXISTS reviews (
   rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5), text TEXT NOT NULL DEFAULT '',
   approved INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, UNIQUE (order_id, product_id)
 );
+CREATE TABLE IF NOT EXISTS admin_log (
+  id INTEGER PRIMARY KEY, at INTEGER NOT NULL, ip TEXT NOT NULL, device TEXT NOT NULL, event TEXT NOT NULL, ok INTEGER NOT NULL
+);
 `);
 
 // Colunas novas da perfumaria, acrescentadas sem perder os dados de quem já usa a loja.
@@ -77,6 +80,8 @@ addColumn('products', 'notes', "TEXT NOT NULL DEFAULT ''"); // pirâmide olfativ
 addColumn('variants', 'price', 'INTEGER'); // preço do tamanho; vazio = preço do produto
 addColumn('variants', 'old_price', 'INTEGER');
 addColumn('orders', 'emailed', "TEXT NOT NULL DEFAULT ''"); // avisos já mandados por e-mail, ex.: "pago;enviado;"
+addColumn('admin', 'totp', "TEXT NOT NULL DEFAULT ''"); // chave da verificação em 2 etapas (app autenticador); vazio = desligada
+addColumn('admin', 'totp_step', 'INTEGER NOT NULL DEFAULT 0'); // último código aceito, para não aceitar o mesmo duas vezes
 addColumn('orders', 'shipping_service', "TEXT NOT NULL DEFAULT ''"); // PAC, SEDEX ou Mini Envios (frete pelo SuperFrete)
 addColumn('orders', 'qa', 'INTEGER NOT NULL DEFAULT 0'); // 1 = pedido do robô de QA diário (escondido do painel)
 

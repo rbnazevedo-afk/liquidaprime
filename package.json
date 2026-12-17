@@ -7,6 +7,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
-    "test": "node --test test/loja.test.js"
+    "test": "node --test test/loja.test.js",
+    "seguranca": "node seguranca/verificar.js --site https://www.liquidaprime.com.br"
   }
 }

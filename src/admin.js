@@ -1,5 +1,5 @@
 // Painel administrativo: acesso e rotas de manutenção.
-import { randomBytes, scryptSync, timingSafeEqual, createHash, randomInt } from 'node:crypto';
+import { randomBytes, scryptSync, timingSafeEqual, createHash, createHmac, randomInt } from 'node:crypto';
 import { writeFile, readdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { db, all, get, run, tx, settings, saveSettings, DEFAULTS, searchText, uniqueSlug, productBy, variantsOf, hydrate, UPLOAD_DIR } from './db.js';
@@ -35,6 +35,19 @@ function openSession(res) {
   run('INSERT INTO sessions (hash, expires) VALUES (?, ?)', sha(t), Date.now() + SESSION_MS);
   res.setHeader('Set-Cookie', setCookie(t, SESSION_MS / 1000));
 }
+// Registro de acessos ao painel: o lojista vê no Resumo quem entrou, de onde, e as tentativas recusadas.
+function device(ua) {
+  const s = String(ua ?? '');
+  const os = /Android/.test(s) ? 'Android' : /iPhone|iPad/.test(s) ? 'iPhone' : /Windows/.test(s) ? 'Windows' : /Mac OS/.test(s) ? 'Mac' : /Linux/.test(s) ? 'Linux' : '';
+  const app = /Edg\//.test(s) ? 'Edge' : /OPR\//.test(s) ? 'Opera' : /Firefox\//.test(s) ? 'Firefox' : /Chrome\//.test(s) ? 'Chrome' : /Safari\//.test(s) ? 'Safari' : '';
+  return [app, os].filter(Boolean).join(' no ') || s.slice(0, 40) || 'desconhecido';
+}
+function logAccess(ctx, event, ok = true) {
+  run('INSERT INTO admin_log (at, ip, device, event, ok) VALUES (?, ?, ?, ?, ?)', Date.now(), String(ctx.ip ?? '').slice(0, 64), device(ctx.req?.headers['user-agent']), event, ok ? 1 : 0);
+  run('DELETE FROM admin_log WHERE id <= (SELECT MAX(id) - 500 FROM admin_log)');
+  if (!ok) console.warn(`[painel] ${event}: IP ${ctx.ip}`);
+}
+
 function setPassword(password) {
   if (String(password ?? '').length < 10) throw new UserError('Use uma senha com pelo menos 10 caracteres.');
   const salt = randomBytes(16).toString('hex');
@@ -45,6 +58,50 @@ function checkPassword(password) {
   const a = get('SELECT * FROM admin');
   return Boolean(a) && timingSafeEqual(scryptSync(String(password ?? ''), a.salt, 64), Buffer.from(a.hash, 'hex'));
 }
+
+// ---------- Verificação em 2 etapas ----------
+// Código de 6 números que muda a cada 30 segundos num app do celular (Google Authenticator,
+// Microsoft Authenticator...), padrão TOTP (RFC 6238). Quem descobrir a senha ainda precisa do celular.
+// Emergência (celular perdido): ADMIN_2FA_OFF=1 nas variáveis da hospedagem desliga a exigência.
+const TWO_FA_OFF = process.env.ADMIN_2FA_OFF === '1';
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32(buf) {
+  let bits = 0, val = 0, out = '';
+  for (const b of buf) {
+    val = (val << 8) | b; bits += 8;
+    while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; }
+    val &= (1 << bits) - 1;
+  }
+  return bits ? out + B32[(val << (5 - bits)) & 31] : out;
+}
+function unbase32(s) {
+  let bits = 0, val = 0;
+  const out = [];
+  for (const c of s) {
+    val = (val << 5) | B32.indexOf(c); bits += 5;
+    if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; }
+    val &= (1 << bits) - 1;
+  }
+  return Buffer.from(out);
+}
+export function totpCode(secret, step) {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const h = createHmac('sha1', unbase32(secret)).update(counter).digest();
+  const o = h[19] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+// Aceita o código atual e o vizinho (relógio do celular um pouco adiantado ou atrasado), nunca um já usado.
+function matchCode(secret, code, lastStep) {
+  const c = digits(code);
+  if (c.length !== 6) return 0;
+  const now = Math.floor(Date.now() / 30_000);
+  for (const step of [now - 1, now, now + 1]) {
+    if (step > lastStep && timingSafeEqual(Buffer.from(totpCode(secret, step)), Buffer.from(c))) return step;
+  }
+  return 0;
+}
+const validSecret = (s) => /^[A-Z2-7]{32}$/.test(String(s ?? ''));
 
 // ---------- Validação ----------
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -197,6 +254,10 @@ function overview() {
     reviews: get('SELECT COUNT(*) AS n FROM reviews WHERE approved = 0').n,
     alerts: all("SELECT id, code, alert FROM orders WHERE qa = 0 AND alert <> '' ORDER BY id DESC LIMIT 10"),
     last_backup: s.last_backup,
+    access: {
+      recent: all('SELECT at, ip, device, event, ok FROM admin_log ORDER BY id DESC LIMIT 8'),
+      refused_24h: get('SELECT COUNT(*) AS n FROM admin_log WHERE ok = 0 AND at > ?', Date.now() - 86_400_000).n,
+    },
     homolog_ready: homologReady,
     low: all(`SELECT p.id, p.name, v.label, v.stock FROM variants v JOIN products p ON p.id = v.product_id
       WHERE p.active = 1 AND v.stock <= 2 ORDER BY v.stock, p.name LIMIT 12`),
@@ -207,6 +268,7 @@ function overview() {
       { ok: freteReady(), text: 'Ligar o frete do SuperFrete', help: 'Coloque SUPERFRETE_TOKEN na hospedagem e o CEP de onde saem as encomendas em Configurações, Frete.', tab: 'config' },
       { ok: Boolean(s.shipping_reviewed), text: 'Conferir a tabela fixa de frete por região', help: 'Ela só é usada se o SuperFrete não responder.', tab: 'config' },
       { ok: emailReady, text: 'Ligar o e-mail automático de pedidos', help: 'Coloque BREVO_API_KEY na hospedagem (conta grátis no Brevo, com o domínio da loja autenticado). O passo a passo está no LEIA-ME.' },
+      { ok: Boolean(get('SELECT totp FROM admin')?.totp) && !TWO_FA_OFF, text: 'Ligar a verificação em 2 etapas do painel', help: 'Além da senha, o painel pede um código do app do celular. Quem descobrir a senha não entra.', tab: 'config' },
       { ok: BASE_URL.startsWith('https://') && PRODUCTION, text: 'Publicar em um endereço próprio com https', help: 'Preencha BASE_URL e NODE_ENV=production na hospedagem.' },
     ],
   };
@@ -235,22 +297,33 @@ export async function cleanPhotos() {
 // [método, caminho, função, pública?]
 export const adminRoutes = [
   ['GET', /^\/api\/admin\/estado$/, ({ req }) => ({ setup: !get('SELECT 1 FROM admin'), logged: isAdmin(req) }), true],
-  ['POST', /^\/api\/admin\/criar$/, ({ body, res, ip }) => {
+  ['POST', /^\/api\/admin\/criar$/, (ctx) => {
+    const { body, res, ip } = ctx;
     rateLimit(`setup:${ip}`, 8, 15 * 60_000);
     rateLimit('setup', 50, 15 * 60_000);
     if (get('SELECT 1 FROM admin') || !setupCode) throw new UserError('O painel já tem senha. Entre com ela.', 409);
-    if (digits(body.code) !== setupCode) throw new UserError('Código incorreto. Ele aparece na janela preta do servidor.', 403);
+    if (digits(body.code) !== setupCode) { logAccess(ctx, 'Código de primeiro acesso errado', false); throw new UserError('Código incorreto. Ele aparece na janela preta do servidor.', 403); }
     setPassword(body.password);
     setupCode = null;
     openSession(res);
+    logAccess(ctx, 'Senha do painel criada');
     return { ok: true };
   }, true],
-  ['POST', /^\/api\/admin\/entrar$/, ({ body, res, ip }) => {
+  ['POST', /^\/api\/admin\/entrar$/, (ctx) => {
+    const { body, res, ip } = ctx;
     rateLimit(`login:${ip}`, 8, 15 * 60_000);
     // Limite geral: barra quem tenta de muitos endereços ao mesmo tempo.
     rateLimit('login', 60, 15 * 60_000);
-    if (!checkPassword(body.password)) throw new UserError('Senha incorreta.', 403);
+    if (!checkPassword(body.password)) { logAccess(ctx, 'Senha errada', false); throw new UserError('Senha incorreta.', 403); }
+    const a = get('SELECT totp, totp_step FROM admin');
+    if (a.totp && !TWO_FA_OFF) {
+      if (!digits(body.code)) return { need_code: true };
+      const step = matchCode(a.totp, body.code, a.totp_step);
+      if (!step) { logAccess(ctx, 'Código do celular errado (senha certa)', false); throw new UserError('Código incorreto. Use o código que aparece agora no app do celular.', 403); }
+      run('UPDATE admin SET totp_step = ?', step);
+    }
     openSession(res);
+    logAccess(ctx, a.totp && !TWO_FA_OFF ? 'Entrou no painel (senha e celular)' : 'Entrou no painel');
     return { ok: true };
   }, true],
   ['POST', /^\/api\/admin\/sair$/, ({ req, res }) => {
@@ -258,20 +331,60 @@ export const adminRoutes = [
     res.setHeader('Set-Cookie', setCookie('', 0));
     return { ok: true };
   }],
-  ['POST', /^\/api\/admin\/senha$/, ({ body, res, ip }) => {
+  // Para quando o lojista desconfia de um acesso: derruba todas as sessões, inclusive a atual.
+  ['POST', /^\/api\/admin\/sair-de-todos$/, (ctx) => {
+    run('DELETE FROM sessions');
+    ctx.res.setHeader('Set-Cookie', setCookie('', 0));
+    logAccess(ctx, 'Saiu de todos os aparelhos');
+    return { ok: true };
+  }],
+  ['POST', /^\/api\/admin\/senha$/, (ctx) => {
+    const { body, res, ip } = ctx;
     rateLimit(`login:${ip}`, 8, 15 * 60_000);
     rateLimit('login', 60, 15 * 60_000);
-    if (!checkPassword(body.current)) throw new UserError('A senha atual está incorreta.', 403);
+    if (!checkPassword(body.current)) { logAccess(ctx, 'Senha atual errada ao trocar a senha', false); throw new UserError('A senha atual está incorreta.', 403); }
     setPassword(body.password);
     run('DELETE FROM sessions');
     openSession(res);
+    logAccess(ctx, 'Senha trocada');
+    return { ok: true };
+  }],
+
+  // Verificação em 2 etapas: gera a chave, liga (com senha e um código do app) e desliga.
+  ['POST', /^\/api\/admin\/2etapas\/chave$/, () => {
+    const secret = base32(randomBytes(20));
+    return { secret, uri: `otpauth://totp/LiquidaPrime:painel?secret=${secret}&issuer=LiquidaPrime&algorithm=SHA1&digits=6&period=30` };
+  }],
+  ['POST', /^\/api\/admin\/2etapas\/ligar$/, (ctx) => {
+    const { body, req, ip } = ctx;
+    rateLimit(`login:${ip}`, 8, 15 * 60_000);
+    if (!checkPassword(body.password)) { logAccess(ctx, 'Senha errada ao ligar a verificação em 2 etapas', false); throw new UserError('A senha está incorreta.', 403); }
+    if (!validSecret(body.secret)) throw new UserError('Chave inválida. Comece de novo.');
+    const step = matchCode(body.secret, body.code, 0);
+    if (!step) throw new UserError('Código incorreto. Confira se a chave foi digitada certa no app e use o código que aparece agora.', 403);
+    run('UPDATE admin SET totp = ?, totp_step = ?', body.secret, step);
+    // Quem estava conectado em outro aparelho precisa entrar de novo, agora com o código.
+    run('DELETE FROM sessions WHERE hash <> ?', sha(cookieOf(req) ?? ''));
+    logAccess(ctx, 'Ligou a verificação em 2 etapas');
+    return { ok: true };
+  }],
+  ['POST', /^\/api\/admin\/2etapas\/desligar$/, (ctx) => {
+    const { body, ip } = ctx;
+    rateLimit(`login:${ip}`, 8, 15 * 60_000);
+    if (!checkPassword(body.password)) { logAccess(ctx, 'Senha errada ao desligar a verificação em 2 etapas', false); throw new UserError('A senha está incorreta.', 403); }
+    const a = get('SELECT totp, totp_step FROM admin');
+    if (a.totp && !TWO_FA_OFF && !matchCode(a.totp, body.code, a.totp_step)) throw new UserError('Código incorreto. Use o código que aparece agora no app do celular.', 403);
+    run("UPDATE admin SET totp = '', totp_step = 0");
+    logAccess(ctx, 'Desligou a verificação em 2 etapas');
     return { ok: true };
   }],
 
   ['GET', /^\/api\/admin\/resumo$/, overview],
   // Baixa o .zip com banco e fotos (a resposta sai daqui mesmo, não em JSON).
-  ['GET', /^\/api\/admin\/backup$/, async ({ res }) => {
+  ['GET', /^\/api\/admin\/backup$/, async (ctx) => {
+    const { res } = ctx;
     const data = await backupZip();
+    logAccess(ctx, 'Baixou a cópia de segurança');
     const day = new Date().toISOString().slice(0, 10);
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': data.length, 'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="liquidaprime-backup-${day}.zip"` });
@@ -382,6 +495,7 @@ export const adminRoutes = [
   ['GET', /^\/api\/admin\/avaliacoes$/, () => all('SELECT r.*, p.name AS product FROM reviews r JOIN products p ON p.id = r.product_id ORDER BY r.approved, r.id DESC LIMIT 200')],
   ['PATCH', /^\/api\/admin\/avaliacoes\/(\d+)$/, ({ params, body }) => { run('UPDATE reviews SET approved = ? WHERE id = ?', body.approved ? 1 : 0, Number(params[0])); return { ok: true }; }],
 
-  ['GET', /^\/api\/admin\/config$/, () => ({ ...settings(), payments_ready: paymentsReady, frete_ready: freteReady(), frete_token: freteToken })],
+  ['GET', /^\/api\/admin\/config$/, () => ({ ...settings(), payments_ready: paymentsReady, frete_ready: freteReady(), frete_token: freteToken,
+    two_factor: Boolean(get('SELECT totp FROM admin')?.totp), two_factor_off: TWO_FA_OFF })],
   ['PUT', /^\/api\/admin\/config$/, ({ body }) => { saveSettings(cleanSettings(body)); return { ok: true }; }],
 ];

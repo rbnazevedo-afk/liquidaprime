@@ -1,0 +1,37 @@
+# Verificação de segurança diária da LiquidaPrime (seguranca/verificar.js).
+# Roda todo dia às 6h de Brasília, a cada mudança no main e em cada PR.
+# Resultado: aba Actions do GitHub > "Verificação de segurança" > resumo. Falha = X vermelho.
+name: Verificação de segurança
+
+on:
+  schedule:
+    - cron: '0 9 * * *' # 09:00 UTC = 06:00 em Brasília
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Só leitura: esta verificação não muda nada no repositório nem no site.
+permissions:
+  contents: read
+
+concurrency:
+  group: seguranca-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # histórico inteiro, para procurar segredos em commits antigos
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Testes da loja
+        run: npm test
+      - name: Código e site no ar
+        run: node seguranca/verificar.js --site https://www.liquidaprime.com.br

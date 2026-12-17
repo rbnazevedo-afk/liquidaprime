@@ -24,7 +24,9 @@ e aqui fica só a referência.
    apagar dados, mexer no PagBank real, enviar mensagens a clientes.
 7. **Textos da loja em português do Brasil**, no tom que já existe nas páginas.
 8. **Segurança já embutida, não remova:** escape de HTML (`html```), checagem de origem (CSRF),
-   limite de tentativas, cabeçalhos de segurança, conferência de assinatura e valor do pagamento.
+   limite de tentativas, cabeçalhos de segurança, conferência de assinatura e valor do pagamento,
+   verificação em 2 etapas e registro de acessos do painel. Mudou login, painel, pagamento ou cabeçalhos?
+   Use a skill `/seguranca-loja` (`.claude/skills/seguranca-loja/`) e rode `node seguranca/verificar.js`.
 
 ## Como rodar
 
@@ -56,6 +58,7 @@ e aqui fica só a referência.
 | `public/catalogo/` | Fotos dos frascos do catálogo inicial (imagens de divulgação das marcas, 800x800 webp) |
 | `src/backup.js` | Cópia de segurança: .zip com `loja.db` (retrato por `VACUUM INTO`) e fotos, baixado no Resumo do painel (`GET /api/admin/backup`); data em `last_backup` |
 | `src/util.js` | HTML seguro, dinheiro, CPF, CEP para estado/região, limite de tentativas |
+| `seguranca/verificar.js` | Verificação de segurança (código, histórico do Git, site no ar); roda todo dia 6h em `.github/workflows/seguranca.yml`, em cada PR e com `npm run seguranca` |
 | `src/assets.js` | Arquivos de `public/` com versão no endereço (cache longo) e o CSS da vitrine embutido no HTML |
 | `src/illustrations.js` | Desenhos SVG antigos de exemplo (não usados no catálogo atual) |
 | `public/` | CSS e JS do navegador (`loja.*` vitrine, `admin.*` painel), `fontes/` (Sofia Sans, servida pela loja) e o logo oficial (`logo-topo.webp` no topo, `logo.webp` no rodapé, `logo-compartilhar.jpg` para WhatsApp/redes, `icone.png` na aba) |
@@ -94,6 +97,8 @@ e aqui fica só a referência.
   texto sai comprimido (brotli/gzip) e JS/CSS têm `?v=` para cache de um ano. Ao mudar `public/`, reinicie a loja.
 - **Textos legais** (trocas, privacidade, termos): em `infoPage` de `src/pages.js`, puxam razão social, CNPJ, endereço e e-mail das configurações. Ao mudar, atualize `LEGAL_UPDATED`. Pontos em aberto (decants na Anvisa, importados, fotos das marcas): ver com contador ou advogado.
 - **Erro na compra:** no carrinho e no checkout, qualquer erro mostra o botão "Finalizar pelo WhatsApp" (`data-wa-btn`), já com itens e aviso escritos (pedido do Ruben, 17/12).
+- **Painel seguro (desde 17/12/2026):** verificação em 2 etapas opcional (TOTP, `admin.totp`; emergência:
+  `ADMIN_2FA_OFF=1` na Railway), registro de acessos (`admin_log`, últimos 500, no Resumo) e "Sair de todos os aparelhos".
 - **QA diário:** pedido com e-mail `qa@liquidaprime.com.br` (`QA_EMAIL` em `orders.js`, coluna `orders.qa`) é do robô:
   some do painel e do resumo, vence em 2 minutos (sem a folga de 10) e devolve o estoque. Se for pago, volta a aparecer.
 - **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck).

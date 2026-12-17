@@ -3,7 +3,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
@@ -198,12 +198,83 @@ test('busca ignora acentos e trata % como texto', async () => {
   assert.equal((await demo.call('/api/sugestoes?q=%25%25')).data.length, 0);
 });
 
+test('cabeçalhos de segurança em todas as respostas', async () => {
+  for (const path of ['/', '/admin', '/api/admin/estado', '/nao-existe']) {
+    const h = (await live.call(path)).headers;
+    assert.match(h.get('content-security-policy'), /frame-ancestors 'none'/, path);
+    assert.equal(h.get('x-content-type-options'), 'nosniff', path);
+    assert.equal(h.get('x-frame-options'), 'DENY', path);
+    assert.equal(h.get('cross-origin-opener-policy'), 'same-origin', path);
+    assert.match(h.get('permissions-policy'), /camera=\(\)/, path);
+    assert.match(h.get('strict-transport-security'), /max-age=31536000; includeSubDomains/, path);
+  }
+});
+
 test('painel exige sessão e recusa pedidos vindos de outro site', async () => {
   const other = await startShop();
   assert.equal((await other.call('/api/admin/produtos')).status, 401);
   assert.equal((await other.call('/api/admin/config', 'PUT', {})).status, 401);
   assert.equal((await other.call('/api/admin/criar', 'POST', { code: '00000000x', password: PASSWORD })).status, 403);
   assert.equal((await live.call('/api/admin/config', 'PUT', {}, { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+});
+
+// Código do app autenticador (TOTP, RFC 6238), calculado aqui para conferir o do painel.
+function totp(secret, step) {
+  const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of secret) bits += B32.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const h = createHmac('sha1', key).update(counter).digest();
+  return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+test('verificação em 2 etapas: pede o código do celular e não aceita o mesmo código duas vezes', async () => {
+  // Vetor oficial da RFC 6238 (chave "12345678901234567890", 59 s): 287082.
+  assert.equal(totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 1), '287082');
+  // Longe da virada dos 30 s, para os códigos -1, 0 e +1 não mudarem no meio do teste.
+  if (Date.now() % 30_000 > 25_000) await new Promise((r) => setTimeout(r, 30_000 - (Date.now() % 30_000) + 100));
+  const now = Math.floor(Date.now() / 30_000);
+  const shop = await startShop();
+  await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD });
+  const { secret, uri } = (await shop.call('/api/admin/2etapas/chave', 'POST', {})).data;
+  assert.match(secret, /^[A-Z2-7]{32}$/);
+  assert.ok(uri.startsWith('otpauth://totp/') && uri.includes(secret));
+  assert.equal((await shop.call('/api/admin/2etapas/ligar', 'POST', { secret, code: totp(secret, now), password: 'errada-errada' })).status, 403);
+  assert.equal((await shop.call('/api/admin/2etapas/ligar', 'POST', { secret, code: '000000', password: PASSWORD })).status, 403);
+  assert.equal((await shop.call('/api/admin/2etapas/ligar', 'POST', { secret, code: totp(secret, now - 1), password: PASSWORD })).status, 200);
+  assert.equal((await shop.call('/api/admin/config')).data.two_factor, true);
+  assert.equal((await shop.call('/api/admin/resumo')).status, 200, 'quem ligou continua conectado');
+
+  shop.logout();
+  assert.deepEqual((await shop.call('/api/admin/entrar', 'POST', { password: PASSWORD })).data, { need_code: true });
+  assert.equal((await shop.call('/api/admin/resumo')).status, 401, 'só a senha não abre o painel');
+  assert.equal((await shop.call('/api/admin/entrar', 'POST', { password: PASSWORD, code: totp(secret, now - 1) })).status, 403, 'código já usado');
+  assert.equal((await shop.call('/api/admin/entrar', 'POST', { password: PASSWORD, code: totp(secret, now) })).status, 200);
+  assert.equal((await shop.call('/api/admin/resumo')).status, 200);
+  assert.ok((await shop.call('/api/admin/resumo')).data.access.recent.some((a) => a.event.startsWith('Código do celular errado')));
+
+  assert.equal((await shop.call('/api/admin/2etapas/desligar', 'POST', { password: PASSWORD, code: totp(secret, now) })).status, 403, 'código já usado');
+  assert.equal((await shop.call('/api/admin/2etapas/desligar', 'POST', { password: PASSWORD, code: totp(secret, now + 1) })).status, 200);
+  assert.equal((await shop.call('/api/admin/config')).data.two_factor, false);
+  // Ligar, entrar e desligar contam no limite de tentativas (8 em 15 min por endereço).
+  assert.equal((await shop.call('/api/admin/entrar', 'POST', { password: PASSWORD })).status, 429);
+});
+
+test('painel registra acessos e tentativas recusadas, e sai de todos os aparelhos', async () => {
+  const shop = await startShop();
+  await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD });
+  shop.logout();
+  assert.equal((await shop.call('/api/admin/entrar', 'POST', { password: 'errada-errada' }, { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0' })).status, 403);
+  assert.equal((await shop.call('/api/admin/entrar', 'POST', { password: PASSWORD })).status, 200);
+  const { access } = (await shop.call('/api/admin/resumo')).data;
+  assert.equal(access.refused_24h, 1);
+  assert.deepEqual(access.recent.map((a) => [a.event, a.ok]), [['Entrou no painel', 1], ['Senha errada', 0], ['Senha do painel criada', 1]]);
+  assert.equal(access.recent[1].device, 'Chrome no Windows');
+  assert.ok(shop.log().includes('[painel] Senha errada'), 'tentativa recusada aparece no log da hospedagem');
+  assert.equal((await shop.call('/api/admin/sair-de-todos', 'POST', {})).status, 200);
+  assert.equal((await shop.call('/api/admin/resumo')).status, 401);
 });
 
 test('pedido do QA diário gera o Pix, some do painel e vence em 2 minutos', async () => {

@@ -95,6 +95,27 @@ O arquivo traz `loja.db` (produtos, preços, estoque, pedidos, clientes, cupons,
 
 No computador, também dá para parar a loja e copiar a pasta `data` inteira.
 
+## Segurança
+
+**Verificação automática.** Todo dia às 6h o GitHub confere a loja sozinho: senhas ou chaves esquecidas no código,
+certificado do cadeado, vencimento do domínio, DNS, painel sem senha, limite de tentativas, aviso de pagamento falso
+e pagamento simulado. Veja em github.com/rbnazevedo-afk/liquidaprime > **Actions** > **Verificação de segurança**:
+check verde é tudo certo, X vermelho é falha (o resumo diz o que fazer). No computador: `npm run seguranca`.
+O Claude também tem a skill `/seguranca-loja`: resumo diário, revisão profunda (pentest) e checklist das contas.
+
+**Verificação em 2 etapas do painel (recomendado).** Painel > **Configurações** > **Verificação em 2 etapas** > **Ligar**.
+Instale o Google Authenticator ou o Microsoft Authenticator no celular, digite a chave que aparece e confirme com o
+código de 6 números. Daí em diante o painel pede a senha e o código do celular.
+
+**Perdeu o celular?** Na Railway, em Variables, crie `ADMIN_2FA_OFF` com o valor `1` e espere a loja reiniciar.
+Entre só com a senha, desligue e ligue de novo as 2 etapas com o celular novo, e **apague a variável**.
+
+**Acessos ao painel.** O Resumo mostra os últimos acessos (data, navegador, IP) e as senhas erradas. Não reconhece
+um acesso? Clique em **Sair de todos os aparelhos** e troque a senha em Configurações.
+
+**Regras de ouro:** nunca cole senha ou token em chat, e-mail ou WhatsApp; só envie um pedido quando o painel
+mostrar **Pago** (print de comprovante não vale); 2FA em Google, GitHub, Railway, Cloudflare, registro.br e PagBank.
+
 ## Teste diário do site (QA)
 
 Todo dia às 7h um robô entra no site como um cliente e confere páginas, fotos, preços, busca, filtros, carrinho, frete, a tela de pagamento e o celular. Ele vai até o QR do Pix sem pagar: esse pedido de teste (e-mail qa@liquidaprime.com.br) não aparece no painel e é cancelado sozinho em 2 minutos, devolvendo o estoque. O resultado sai na conversa do projeto.
