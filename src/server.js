@@ -23,7 +23,11 @@ const SECURITY = {
   'Content-Security-Policy': `default-src 'self'; script-src 'self'; style-src 'self' ${STORE_CSS_HASH}; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  ...(BASE_URL.startsWith('https://') && { 'Strict-Transport-Security': 'max-age=31536000' }),
+  // Navegadores antigos que não entendem frame-ancestors; e nada de câmera, microfone ou localização.
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()',
+  ...(BASE_URL.startsWith('https://') && { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }),
 };
 
 // Texto (HTML, CSS, JS, SVG) vai comprimido quando o navegador aceita: bem menos dados no 4G.

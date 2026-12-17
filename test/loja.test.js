@@ -198,6 +198,18 @@ test('busca ignora acentos e trata % como texto', async () => {
   assert.equal((await demo.call('/api/sugestoes?q=%25%25')).data.length, 0);
 });
 
+test('cabeçalhos de segurança em todas as respostas', async () => {
+  for (const path of ['/', '/admin', '/api/admin/estado', '/nao-existe']) {
+    const h = (await live.call(path)).headers;
+    assert.match(h.get('content-security-policy'), /frame-ancestors 'none'/, path);
+    assert.equal(h.get('x-content-type-options'), 'nosniff', path);
+    assert.equal(h.get('x-frame-options'), 'DENY', path);
+    assert.equal(h.get('cross-origin-opener-policy'), 'same-origin', path);
+    assert.match(h.get('permissions-policy'), /camera=\(\)/, path);
+    assert.match(h.get('strict-transport-security'), /max-age=31536000; includeSubDomains/, path);
+  }
+});
+
 test('painel exige sessão e recusa pedidos vindos de outro site', async () => {
   const other = await startShop();
   assert.equal((await other.call('/api/admin/produtos')).status, 401);
