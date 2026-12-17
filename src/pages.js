@@ -54,8 +54,8 @@ export function layout({ title, description, path = '/', image, body, q = '', no
 ${noindex ? html`<meta name="robots" content="noindex">` : BASE_URL && html`<link rel="canonical" href="${BASE_URL}${path}">`}
 <meta property="og:title" content="${full}"><meta property="og:description" content="${desc.slice(0, 160)}">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
-${BASE_URL && html`<meta property="og:url" content="${BASE_URL}${path}"><meta property="og:image" content="${BASE_URL}${image || '/icone.svg'}">`}
-<meta name="theme-color" content="#000000"><link rel="icon" href="/icone.svg" type="image/svg+xml">
+${BASE_URL && html`<meta property="og:url" content="${BASE_URL}${path}"><meta property="og:image" content="${BASE_URL}${image || '/logo-compartilhar.jpg'}">`}
+<meta name="theme-color" content="#000000"><link rel="icon" href="${asset('/icone.png')}" type="image/png"><link rel="apple-touch-icon" href="${asset('/icone.png')}">
 ${FONTS.map((f) => html`<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`)}
 <style>${raw(STORE_CSS)}</style>${jsonld.map((j) => jsonScript('application/ld+json', j))}
 <script src="${asset('/loja.js')}" defer></script>
@@ -64,7 +64,7 @@ ${FONTS.map((f) => html`<link rel="preload" href="${f}" as="font" type="font/wof
 ${!PRODUCTION && simulated && html`<p class="testbar">Modo de teste: nada é cobrado</p>`}
 <header class="top">
   <div class="wrap top-row">
-    <a class="logo" href="/" aria-label="${s.store_name}, página inicial">${icon('trophy', 'logo-i')}<span>${s.store_name}</span></a>
+    <a class="logo" href="/" aria-label="${s.store_name}, página inicial"><img src="${asset('/logo-topo.webp')}" alt="${s.store_name}" width="228" height="140"></a>
     ${!bare && searchForm(q)}
     ${bare ? html`<span class="safe">${icon('lock')} Compra segura</span>` : html`<nav class="actions" aria-label="Sua conta">
       <a href="/rastrear">${icon('truck')}<span>Meu pedido</span></a>
@@ -93,7 +93,7 @@ function legalLine() {
 
 const footer = (cats) => html`<footer class="foot"><div class="wrap">
   <div class="foot-grid">
-    <div class="foot-social"><h2>Siga a ${settings().store_name}</h2><p>Novidades e ofertas saem primeiro nas redes.</p>${socialButtons()}</div>
+    <div class="foot-social"><img class="foot-logo" src="${asset('/logo.webp')}" alt="${settings().store_name}, desde 2015" width="364" height="360" loading="lazy"><h2>Siga a ${settings().store_name}</h2><p>Novidades e ofertas saem primeiro nas redes.</p>${socialButtons()}</div>
     <div><h3>Comprar</h3><ul><li><a href="/ofertas">Ofertas</a></li><li><a href="/mais-vendidos">Mais vendidos</a></li>${cats.map((c) => html`<li><a href="/c/${c.slug}">${c.name}</a></li>`)}<li><a href="/marcas">Marcas</a></li><li><a href="/familias">Famílias olfativas</a></li></ul></div>
     <div><h3>Ajuda</h3><ul><li><a href="/rastrear">Acompanhar pedido</a></li><li><a href="/trocas-e-devolucoes">Trocas e devoluções</a></li><li><a href="/entrega-e-pagamento">Entrega e pagamento</a></li></ul></div>
     <div><h3>A loja</h3><ul><li><a href="/sobre">Quem somos</a></li><li><a href="/privacidade">Privacidade</a></li><li><a href="/termos">Termos de uso</a></li></ul></div>

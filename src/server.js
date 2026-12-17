@@ -251,7 +251,7 @@ async function handle(req, res) {
 }
 
 const serveAdmin = (res) => page(res, `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Painel da loja</title><link rel="icon" href="/icone.svg" type="image/svg+xml">
+<meta name="robots" content="noindex"><title>Painel da loja</title><link rel="icon" href="${asset('/icone.png')}" type="image/png">
 <link rel="stylesheet" href="${asset('/admin.css')}"><script src="${asset('/admin.js')}" defer></script></head><body><div id="app"></div><div class="toast" role="status" aria-live="polite"></div></body></html>`);
 
 const server = createServer((req, res) => {

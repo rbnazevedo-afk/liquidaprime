@@ -8,7 +8,7 @@ const PUBLIC_DIR = join(import.meta.dirname, '..', 'public');
 const hash = (data, enc = 'hex') => createHash('sha256').update(data).digest(enc);
 
 const files = new Map();
-for (const name of ['loja.css', 'loja.js', 'admin.css', 'admin.js', 'icone.svg', 'fontes/sofia-sans.woff2', 'fontes/sofia-sans-extra-condensed.woff2']) {
+for (const name of ['loja.css', 'loja.js', 'admin.css', 'admin.js', 'icone.svg', 'icone.png', 'logo-topo.webp', 'logo.webp', 'logo-compartilhar.jpg', 'fontes/sofia-sans.woff2', 'fontes/sofia-sans-extra-condensed.woff2']) {
   const data = readFileSync(join(PUBLIC_DIR, name));
   files.set('/' + name, { data, version: hash(data).slice(0, 10) });
 }

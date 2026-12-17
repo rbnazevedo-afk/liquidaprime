@@ -54,7 +54,7 @@ e aqui fica só a referência.
 | `src/util.js` | HTML seguro, dinheiro, CPF, CEP para estado/região, limite de tentativas |
 | `src/assets.js` | Arquivos de `public/` com versão no endereço (cache longo) e o CSS da vitrine embutido no HTML |
 | `src/illustrations.js` | Desenhos SVG antigos de exemplo (não usados no catálogo atual) |
-| `public/` | CSS e JS do navegador (`loja.*` vitrine, `admin.*` painel) e `fontes/` (Sofia Sans, servida pela loja) |
+| `public/` | CSS e JS do navegador (`loja.*` vitrine, `admin.*` painel), `fontes/` (Sofia Sans, servida pela loja) e o logo oficial (`logo-topo.webp` no topo, `logo.webp` no rodapé, `logo-compartilhar.jpg` para WhatsApp/redes, `icone.png` na aba) |
 | `test/loja.test.js` | Testes de ponta a ponta com PagBank falso |
 | `LEIA-ME.md` | Manual para o Ruben: painel, PagBank, publicação, backup |
 
