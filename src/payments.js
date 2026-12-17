@@ -40,7 +40,8 @@ async function pb(method, path, body, idempotencyKey) {
   return data;
 }
 
-const isoDate = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, '-00:00');
+// Horário de Brasília (sem horário de verão desde 2019), no formato que o PagBank usa nos exemplos.
+const isoDate = (ms) => new Date(ms - 3 * 3_600_000).toISOString().replace(/\.\d{3}Z$/, '-03:00');
 const link = (links, rel) => (links ?? []).find((l) => l.rel === rel)?.href;
 
 function customerOf(order) {
@@ -63,10 +64,17 @@ function itemsFor(order, items) {
 }
 
 // A imagem do QR Code vem como endereço; a loja guarda uma cópia para mostrar sem depender de site de fora.
-async function qrImage(url) {
-  if (!url) return '';
+// O token só vai junto se o endereço for do próprio PagBank.
+const pagbankHost = (url) => {
   try {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(5_000) });
+    const h = new URL(url).hostname;
+    return h === new URL(API).hostname || /(^|\.)(pagseguro\.com|pagbank\.com\.br)$/.test(h);
+  } catch { return false; }
+};
+async function qrImage(url) {
+  if (!url || !/^https?:/.test(url)) return '';
+  try {
+    const res = await fetch(url, { headers: pagbankHost(url) ? { Authorization: `Bearer ${TOKEN}` } : {}, signal: AbortSignal.timeout(5_000) });
     const type = res.headers.get('content-type') ?? '';
     if (!res.ok || !type.startsWith('image/png')) return '';
     const buf = Buffer.from(await res.arrayBuffer());

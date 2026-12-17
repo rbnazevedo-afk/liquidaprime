@@ -162,6 +162,7 @@ test('Pix: reserva estoque, confirma pelo aviso assinado e não confirma duas ve
   assert.equal(sent.charges[0].payment_method.type, 'PIX');
   assert.deepEqual(sent.notification_urls, ['https://loja.example/webhooks/pagbank']);
   assert.equal(pb.auth.at(-1), `Bearer ${TOKEN}`);
+  assert.match(sent.charges[0].payment_method.pix.expiration_date, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d-03:00$/);
   const page = (await live.call(r.data.url)).data;
   assert.ok(page.includes('PIX-COPIA-E-COLA'));
   assert.ok(page.includes(`data:image/png;base64,${PNG.toString('base64')}`), 'QR Code guardado na loja');
