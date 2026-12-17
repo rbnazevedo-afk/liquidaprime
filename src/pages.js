@@ -231,34 +231,50 @@ export function listing({ url, category, offer, preset = {} }) {
     f.max && [`Até ${brl(f.max)}`, without('ate')],
     !offer && f.offer && ['Só ofertas', without('oferta')],
   ].filter(Boolean);
-  const select = (name, label, value, options, all = 'Todas') => html`<label>${label}<select name="${name}"><option value="">${all}</option>${options.map(([v, t]) => html`<option value="${v}" ${value === v && raw('selected')}>${t}</option>`)}</select></label>`;
+  // Cada filtro é uma seção que abre e fecha (como na Sephora), com a quantidade de perfumes de cada opção.
+  const count = (extra) => listProducts({ ...f, ...extra, limit: 0 }).total;
+  const section = ([name, key], label, value, options, all = 'Todas') => {
+    const opts = options.map(([v, t]) => [v, t, count({ [key]: v })]).filter(([v, , n]) => n > 0 || v === value);
+    if (!opts.length) return '';
+    const chosen = opts.find(([v]) => v === value)?.[1];
+    return html`<details class="fsec" ${value && raw('open')}><summary>${label}${chosen && html`<small>${chosen}</small>`}</summary><div class="opts">
+      <label class="opt"><input type="radio" name="${name}" value="" ${!value && raw('checked')}><span>${all}</span></label>
+      ${opts.map(([v, t, n]) => html`<label class="opt"><input type="radio" name="${name}" value="${v}" ${value === v && raw('checked')}><span>${t}</span><small>${n}</small></label>`)}
+    </div></details>`;
+  };
+  const priceOpen = Boolean(f.min || f.max);
   return layout({
     title: page > 1 ? `${title}, página ${page}` : title, path: url.pathname, q, noindex: Boolean(q || filtered), current: category ? `/c/${category.slug}` : offer ? '/ofertas' : url.pathname,
     description: preset.description ?? (category && `${category.name} originais na ${settings().store_name}. Pague com Pix ou cartão e receba em todo o Brasil.`),
     body: html`<div class="wrap list">
 <div class="list-h"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
 ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
+<div class="list-body">
 <form class="filters" method="get" data-filters>
   ${q && html`<input type="hidden" name="q" value="${q}">`}
-  <label class="sort"><span>Ordenar</span><select name="ordem">${Object.entries(SORT_NAMES).map(([k, v]) => html`<option value="${k}" ${f.sort === k && raw('selected')}>${v}</option>`)}</select></label>
+  <label class="sort"><span>Ordenar por</span><select name="ordem">${Object.entries(SORT_NAMES).map(([k, v]) => html`<option value="${k}" ${f.sort === k && raw('selected')}>${v}</option>`)}</select></label>
   <details class="fbox" data-fbox>
-    <summary>${icon('filter')} Filtrar${chips.length > 0 && html` <b class="fcount">${chips.length}</b>`}</summary>
+    <summary>Filtros${chips.length > 0 && html` <b class="fcount">${chips.length}</b>`}</summary>
     <div class="fsheet" role="group" aria-label="Filtros">
-      <div class="fsheet-h"><strong>Filtrar</strong><button type="button" data-fclose aria-label="Fechar filtros">${icon('close')}</button></div>
-      ${!category && select('categoria', 'Categoria', f.category, categories().filter((c) => c.n > 0).map((c) => [c.slug, c.name]))}
-      ${!preset.gender && select('genero', 'Para quem', f.gender, Object.values(GENDERS).map((g) => [g, g]), 'Todos')}
-      ${!preset.brand && allBrands.length > 1 && select('marca', 'Marca', f.brand, allBrands.map((b) => [b, b]))}
-      ${!preset.family && allFamilies.length > 1 && select('familia', 'Família olfativa', f.family, allFamilies.map((b) => [b, b]))}
-      ${sizes.length > 0 && html`<label>Tamanho<select name="tamanho"><option value="">Todos</option>${sizes.map((l) => html`<option ${f.size === l && raw('selected')}>${l}</option>`)}</select></label>`}
-      <fieldset><legend>Preço</legend><input name="de" inputmode="decimal" placeholder="De R$" aria-label="Preço mínimo" value="${f.min ? f.min / 100 : ''}"><input name="ate" inputmode="decimal" placeholder="Até R$" aria-label="Preço máximo" value="${f.max ? f.max / 100 : ''}"></fieldset>
-      ${!offer && html`<label class="check"><input type="checkbox" name="oferta" value="1" ${f.offer && raw('checked')}> Só ofertas</label>`}
-      <div class="fsheet-f">${filtered && html`<a class="btn line" href="${clearAll}">Limpar</a>`}<button class="btn line"><span class="d">Filtrar</span><span class="m">Ver produtos</span></button></div>
+      <div class="fsheet-h"><strong>Filtros</strong>${filtered && html`<a href="${clearAll}">Limpar tudo</a>`}<button type="button" data-fclose aria-label="Fechar filtros">${icon('close')}</button></div>
+      ${!category && section(['categoria', 'category'], 'Categoria', f.category, categories().filter((c) => c.n > 0).map((c) => [c.slug, c.name]))}
+      ${!preset.gender && section(['genero', 'gender'], 'Para quem', f.gender, Object.values(GENDERS).map((g) => [g, g]), 'Todos')}
+      ${!preset.brand && allBrands.length > 1 && section(['marca', 'brand'], 'Marca', f.brand, allBrands.map((b) => [b, b]))}
+      ${!preset.family && allFamilies.length > 1 && section(['familia', 'family'], 'Família olfativa', f.family, allFamilies.map((b) => [b, b]))}
+      ${sizes.length > 0 && section(['tamanho', 'size'], 'Tamanho', f.size, sizes.map((l) => [l, l]), 'Todos')}
+      <details class="fsec" ${priceOpen && raw('open')}><summary>Preço${priceOpen && html`<small>${[f.min && `de ${brl(f.min)}`, f.max && `até ${brl(f.max)}`].filter(Boolean).join(' ')}</small>`}</summary>
+        <div class="opts price-f"><input name="de" inputmode="decimal" placeholder="De R$" aria-label="Preço mínimo" value="${f.min ? f.min / 100 : ''}"><input name="ate" inputmode="decimal" placeholder="Até R$" aria-label="Preço máximo" value="${f.max ? f.max / 100 : ''}"><button class="btn line">Aplicar</button></div></details>
+      ${!offer && html`<details class="fsec" ${f.offer && raw('open')}><summary>Desconto</summary><div class="opts"><label class="opt"><input type="checkbox" name="oferta" value="1" ${f.offer && raw('checked')}><span>Só ofertas</span><small>${count({ offer: true })}</small></label></div></details>`}
+      <div class="fsheet-f"><button class="btn dark">Ver produtos</button></div>
     </div>
   </details>
 </form>
+<div class="list-main">
 ${chips.length > 0 && html`<ul class="fchips" aria-label="Filtros escolhidos">${chips.map(([t, href]) => html`<li><a href="${href}" aria-label="Tirar filtro ${t}">${t} ${icon('close')}</a></li>`)}<li><a class="clear" href="${clearAll}">Limpar tudo</a></li></ul>`}
 ${items.length ? grid(items, 4) : html`<div class="empty"><h2>Nenhum produto encontrado</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : 'Tente outra palavra ou pergunte no WhatsApp: pode haver perfumes que ainda não estão no site.'}</p><a class="btn dark" href="${waLink(q ? `Olá! Vocês têm ${q}?` : 'Olá! Procuro um perfume.')}" target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>`}
 ${pages > 1 && html`<nav class="pages" aria-label="Páginas">${page > 1 && html`<a href="${link(page - 1)}">Anterior</a>`}<span>Página ${page} de ${pages}</span>${page < pages && html`<a href="${link(page + 1)}">Próxima</a>`}</nav>`}
+</div>
+</div>
 </div>` });
 }
 

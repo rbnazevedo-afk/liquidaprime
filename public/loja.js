@@ -122,8 +122,8 @@ if (search) {
 
 const filters = $('[data-filters]');
 if (filters) {
-  // No celular os filtros abrem numa tela própria: só aplicam no botão "Ver produtos".
-  // No computador ficam sempre abertos e cada escolha já filtra.
+  // No celular os filtros abrem num painel que sobe de baixo: só aplicam no botão "Ver produtos".
+  // No computador ficam sempre à esquerda e cada escolha já filtra.
   const fbox = $('[data-fbox]', filters);
   const phone = matchMedia('(max-width: 900px)');
   const fit = () => { if (fbox) fbox.open = !phone.matches; };
@@ -133,7 +133,7 @@ if (filters) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && phone.matches && fbox?.open) fbox.open = false; });
   filters.addEventListener('change', (e) => {
     if (phone.matches && e.target.closest('.fsheet')) return;
-    if (e.target.matches('select, [type=checkbox]')) filters.requestSubmit();
+    if (e.target.matches('select, [type=checkbox], [type=radio]')) filters.requestSubmit();
   });
   filters.addEventListener('submit', () => $$('input, select', filters).forEach((i) => { if (!i.value) i.disabled = true; }));
   addEventListener('pageshow', () => $$('input, select', filters).forEach((i) => { i.disabled = false; }));
