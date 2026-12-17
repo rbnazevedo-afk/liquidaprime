@@ -12,6 +12,7 @@ Leia antes de começar:
 - `references/regras-ux.md`: as regras, cada uma com critério verificável e fonte.
 - `references/liquidaprime.md`: problemas já conhecidos e decisões do projeto (não reabrir).
 - `references/checklist.md`: passa / não passa, página por página.
+- `references/voz.md`: tom de voz das redes adaptado ao site (textos curtos e objetivos). Use em todo texto novo.
 - `CLAUDE.md` na raiz: regras gerais do projeto (commits, testes, segurança, sem pacotes).
 
 ## Princípios, em ordem de prioridade
@@ -85,7 +86,7 @@ Ruben (autorizado por ele no projeto), só para ler e fotografar: nunca comprar 
 
 ### 2. Auditar
 
-Passe `references/checklist.md` página por página. Para cada "não passa", anote: página,
+Passe `references/checklist.md` página por página e o checklist de `references/voz.md` em todo texto. Para cada "não passa", anote: página,
 largura, o que acontece, regra violada (com fonte) e foto. Depois classifique:
 
 | | Esforço baixo | Esforço alto |
