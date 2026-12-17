@@ -166,8 +166,6 @@ export function home() {
   const seen = new Set();
   const take = (list) => { const items = list.filter((p) => p.stock && !seen.has(p.id)).slice(0, 4); items.forEach((p) => seen.add(p.id)); return items; };
   const shelves = [];
-  // Título da home: o maior desconto real entre os perfumes com estoque (nunca um número inventado).
-  const topOff = listProducts({ offer: true, sort: 'desconto', limit: 8 }).items.find((p) => p.stock)?.off ?? 0;
   const add = (title, href, items) => { if (shelves.length < 4 && items.length) shelves.push({ title, href, items }); };
   add('Ofertas', '/ofertas', take(listProducts({ offer: true, sort: 'desconto', limit: 16 }).items));
   add('Mais vendidos', '/mais-vendidos', take(listProducts({ sort: 'vendidos', limit: 16 }).items));
@@ -183,7 +181,7 @@ export function home() {
     }] : [],
     body: html`
 <section class="hero"><div class="wrap hero-in">
-  <h1>${topOff >= 10 ? `Perfumes originais com até ${topOff}% off` : 'Perfumes originais a preço baixo'}</h1>
+  <h1>Perfumes originais, preço de outlet</h1>
   ${cats.length > 0 && html`<ul class="chips quick" aria-label="Categorias">${cats.map((c) => html`<li><a href="/c/${c.slug}">${SHORT_CAT[c.slug] ?? c.name}</a></li>`)}<li><a href="/familias">Famílias olfativas</a></li></ul>`}
 </div></section>
 ${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
