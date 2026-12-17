@@ -100,3 +100,4 @@ td img { width: 3.5rem; height: 3.5rem; object-fit: contain; background: var(--m
   .products .money { width: 100% !important; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.backup { margin-top: 2.5rem; max-width: 40rem; } .backup p { margin: .5rem 0 1rem; }

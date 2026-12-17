@@ -140,7 +140,9 @@ async function handleApi(ctx, routes, admin) {
       }
     }
     ctx.params = m.slice(1);
-    return json(res, await fn(ctx));
+    const out = await fn(ctx);
+    if (!res.headersSent) json(res, out);
+    return;
   }
   throw new UserError('Endereço não encontrado.', 404);
 }

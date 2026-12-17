@@ -115,6 +115,7 @@ export const DEFAULTS = {
   x: 'https://x.com/LIQUIDAPRIME_',
   pix_discount: 10, installments_max: 12, installments_free: 1,
   free_shipping: 0, shipping_reviewed: false,
+  last_backup: 0, // quando a última cópia de segurança foi baixada pelo painel
   origin_cep: '', handling_days: 1, shipping_extra: 500, // valor somado à cotação do SuperFrete (embalagem e custos) // frete pelo SuperFrete: CEP de onde sai a encomenda e dias para postar
   shipping: {
     sp: { price: 1990, days: 4 }, sudeste: { price: 2490, days: 6 }, sul: { price: 2690, days: 7 },

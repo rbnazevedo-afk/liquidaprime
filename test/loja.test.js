@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { inflateRawSync } from 'node:zlib';
+import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 
 const SERVER = join(import.meta.dirname, '..', 'src', 'server.js');
@@ -33,9 +35,10 @@ async function startShop(env = {}) {
   const call = async (path, method = 'GET', body, headers = {}) => {
     const r = await fetch(base + path, { method, redirect: 'manual', headers: { ...(cookie && { cookie }), ...(body !== undefined && { 'Content-Type': 'application/json' }), ...headers }, body: body instanceof Buffer ? body : body === undefined ? undefined : JSON.stringify(body) });
     if (r.headers.get('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0];
-    const text = await r.text();
+    const raw = Buffer.from(await r.arrayBuffer());
+    const text = raw.toString('utf8');
     let data; try { data = JSON.parse(text); } catch { data = text; }
-    return { status: r.status, data, headers: r.headers };
+    return { status: r.status, data, headers: r.headers, raw };
   };
   return { call, code: log.match(/código (\d{8})/)[1], logout: () => { cookie = ''; }, log: () => log };
 }
@@ -348,6 +351,44 @@ test('foto: aceita imagem de verdade e recusa outro arquivo', async () => {
   assert.equal(ok.status, 200);
   assert.equal((await live.call(ok.data.url)).headers.get('content-type'), 'image/png');
   assert.equal((await live.call('/api/admin/fotos', 'POST', Buffer.from('<svg onload=alert(1)>'))).status, 400);
+});
+
+// Lê um .zip pelo diretório central (suficiente para conferir a cópia de segurança).
+function unzip(buf) {
+  const end = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const files = {};
+  for (let i = 0, at = buf.readUInt32LE(end + 16); i < buf.readUInt16LE(end + 10); i++) {
+    const method = buf.readUInt16LE(at + 10), size = buf.readUInt32LE(at + 20), nameLen = buf.readUInt16LE(at + 28);
+    const name = buf.toString('utf8', at + 46, at + 46 + nameLen), local = buf.readUInt32LE(at + 42);
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const body = buf.subarray(start, start + size);
+    files[name] = method === 8 ? inflateRawSync(body) : body;
+    at += 46 + nameLen + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
+  }
+  return files;
+}
+
+test('cópia de segurança: só com sessão, traz banco e fotos e anota a data', async () => {
+  const shop = await startShop();
+  assert.equal((await shop.call('/api/admin/backup')).status, 401);
+  await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD });
+  assert.equal((await shop.call('/api/admin/resumo')).data.last_backup, 0);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const foto = (await shop.call('/api/admin/fotos', 'POST', png)).data.url;
+  const r = await shop.call('/api/admin/backup');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-type'), 'application/zip');
+  assert.match(r.headers.get('content-disposition'), /attachment; filename="liquidaprime-backup-\d{4}-\d{2}-\d{2}\.zip"/);
+  const files = unzip(r.raw);
+  assert.deepEqual(files[foto.slice(1)], png, 'a foto enviada vem igual');
+  assert.ok(files['LEIA-ME.txt']);
+  const dir = mkdtempSync(join(tmpdir(), 'loja-backup-'));
+  dirs.push(dir);
+  writeFileSync(join(dir, 'loja.db'), files['loja.db']);
+  const copy = new DatabaseSync(join(dir, 'loja.db'));
+  assert.ok(copy.prepare('SELECT COUNT(*) AS n FROM products').get().n > 0, 'o banco abre e tem os produtos');
+  copy.close();
+  assert.ok((await shop.call('/api/admin/resumo')).data.last_backup > Date.now() - 60_000);
 });
 
 test('editar produto não apaga venda feita durante a edição', async () => {
