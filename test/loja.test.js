@@ -774,3 +774,8 @@ test('vitrine: textos curtos no tom das redes', async () => {
   assert.match((await shop.call('/carrinho')).data, /Compre pelo WhatsApp/);
   assert.match((await shop.call('/sobre')).data, /Desde 2015 vendendo só perfumes originais/);
 });
+
+test('vitrine: título da home escolhido pelo Ruben', async () => {
+  const shop = await startShop();
+  assert.match((await shop.call('/')).data, /<h1>Perfumes originais, preço de outlet<\/h1>/);
+});
