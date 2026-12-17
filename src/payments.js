@@ -137,6 +137,23 @@ export async function startPayment(order, items, settings) {
   return { payment_id: c.id, payment_url: url };
 }
 
+// A conta já foi liberada em produção? Consulta um pedido que não existe: não cria nada nem cobra.
+// Conta sem liberação recebe 403 "allowlist/whitelist access required"; liberada, recebe outro erro (404).
+let accessCache = { at: 0, value: null };
+export async function pagbankAccess() {
+  if (!TOKEN) return 'sem_token';
+  if (Date.now() - accessCache.at < 10 * 60_000 && accessCache.value) return accessCache.value;
+  let value;
+  try { await pb('GET', '/orders/ORDE_00000000-0000-0000-0000-000000000000'); value = 'liberado'; } catch (e) {
+    value = e.status === 403 && /allow ?list|white ?list/i.test(e.message) ? 'bloqueado'
+      : e.status === 401 ? 'token_invalido'
+      : e.status >= 400 && e.status < 500 ? 'liberado'
+      : 'sem_resposta';
+  }
+  accessCache = { at: Date.now(), value };
+  return value;
+}
+
 // Resume um pedido do PagBank no formato que a loja entende.
 function normalize(o) {
   const charges = o.charges ?? [];
