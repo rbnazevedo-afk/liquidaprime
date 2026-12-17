@@ -15,3 +15,6 @@ cloudflared*.exe
 *.log
 energia-antes.txt
 .claude/settings.local.json
+
+# Resultado do robô de QA
+qa-resultado/

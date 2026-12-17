@@ -206,6 +206,25 @@ test('painel exige sessão e recusa pedidos vindos de outro site', async () => {
   assert.equal((await live.call('/api/admin/config', 'PUT', {}, { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
 });
 
+test('pedido do QA diário gera o Pix, some do painel e vence em 2 minutos', async () => {
+  // Loja separada: o robô não gasta o limite de pedidos dos outros testes.
+  const shop = await startShop({ PAGBANK_TOKEN: TOKEN, PAGBANK_API_URL: pb.url, BASE_URL: 'https://loja.example' });
+  await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD });
+  const { data } = await shop.call('/api/admin/produtos', 'POST', { name: 'Perfume QA', brand: 'Marca', category_id: 1, price: 10000, active: true, description: 'Teste', images: [], variants: [{ label: '100 ml', stock: 5 }] });
+  const v = (await shop.call(`/api/admin/produtos/${data.id}`)).data.variants[0].id;
+  const r = await shop.call('/api/pedidos', 'POST', { ...customer, email: 'QA@liquidaprime.com.br', method: 'pix', items: [{ v, q: 1 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const expires = Date.parse(pb.bodies.at(-1).body.charges[0].payment_method.pix.expiration_date);
+  assert.ok(expires - Date.now() <= 2 * 60_000 + 5_000 && expires - Date.now() > 60_000, 'Pix do QA vale 2 minutos');
+  assert.ok((await shop.call(r.data.url)).data.includes('PIX-COPIA-E-COLA'), 'QR do Pix aparece para o robô');
+  assert.equal((await shop.call('/api/admin/pedidos')).data.length, 0, 'pedido do QA não aparece na lista do painel');
+  assert.equal((await shop.call('/api/admin/resumo')).data.waiting, 0, 'nem no resumo');
+  // Um pedido normal continua aparecendo.
+  await shop.call('/api/pedidos', 'POST', { ...customer, method: 'pix', items: [{ v, q: 1 }] });
+  assert.equal((await shop.call('/api/admin/pedidos')).data.length, 1);
+  assert.equal((await shop.call('/api/admin/resumo')).data.waiting, 1);
+});
+
 test('Pix: reserva estoque, confirma pelo aviso assinado e não confirma duas vezes', async () => {
   const before = await stock();
   const r = await buy({ expected_total: 10990 });

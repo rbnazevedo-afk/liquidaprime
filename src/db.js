@@ -78,6 +78,7 @@ addColumn('variants', 'price', 'INTEGER'); // preço do tamanho; vazio = preço 
 addColumn('variants', 'old_price', 'INTEGER');
 addColumn('orders', 'emailed', "TEXT NOT NULL DEFAULT ''"); // avisos já mandados por e-mail, ex.: "pago;enviado;"
 addColumn('orders', 'shipping_service', "TEXT NOT NULL DEFAULT ''"); // PAC, SEDEX ou Mini Envios (frete pelo SuperFrete)
+addColumn('orders', 'qa', 'INTEGER NOT NULL DEFAULT 0'); // 1 = pedido do robô de QA diário (escondido do painel)
 
 const cache = new Map();
 export function prep(sql) {
