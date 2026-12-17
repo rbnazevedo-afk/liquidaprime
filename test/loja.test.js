@@ -19,7 +19,7 @@ async function startShop(env = {}) {
   dirs.push(dir);
   const port = 20000 + Math.floor(Math.random() * 30000);
   const clean = { ...process.env };
-  for (const k of ['PAGBANK_TOKEN', 'PAGBANK_SANDBOX', 'SUPERFRETE_TOKEN', 'SUPERFRETE_SANDBOX', 'SUPERFRETE_API_URL', 'BASE_URL', 'NODE_ENV', 'TRUST_PROXY']) delete clean[k];
+  for (const k of ['PAGBANK_TOKEN', 'PAGBANK_SANDBOX', 'SUPERFRETE_TOKEN', 'SUPERFRETE_SANDBOX', 'SUPERFRETE_API_URL', 'BASE_URL', 'NODE_ENV', 'TRUST_PROXY', 'BREVO_API_KEY', 'BREVO_API_URL', 'EMAIL_FROM']) delete clean[k];
   const child = spawn(process.execPath, [SERVER], { env: { ...clean, DATA_DIR: dir, PORT: String(port), ...env } });
   running.push(child);
   let log = '';
@@ -481,5 +481,60 @@ test('frete pelo SuperFrete: peso em ml, PAC/SEDEX/Mini Envios à escolha e tabe
     assert.match((await shop.call('/entrega-e-pagamento')).data, /calculado na hora pelos Correios/);
   } finally {
     sfServer.close();
+  }
+});
+
+test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, uma vez só, e botão do WhatsApp', async () => {
+  const mails = [];
+  let down = false;
+  const brevo = createServer(async (req, res) => {
+    let raw = ''; for await (const c of req) raw += c;
+    if (down) { res.writeHead(500); return res.end('{}'); }
+    mails.push({ path: req.url, key: req.headers['api-key'], body: JSON.parse(raw) });
+    res.writeHead(201, { 'Content-Type': 'application/json' }); res.end('{"messageId":"x"}');
+  });
+  await new Promise((r) => brevo.listen(0, '127.0.0.1', r));
+  try {
+    const shop = await startShop({ BREVO_API_KEY: 'chave-teste', BREVO_API_URL: `http://127.0.0.1:${brevo.address().port}/v3` });
+    await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD });
+    await shop.call('/api/admin/config', 'PUT', { email: 'loja@example.com' });
+    const p = (await shop.call('/api/admin/produtos')).data.products.find((x) => x.stock > 0);
+    const v = (await shop.call(`/api/admin/produtos/${p.id}`)).data.variants.find((x) => x.stock > 0);
+    const { url } = (await shop.call('/api/pedidos', 'POST', { ...customer, method: 'pix', items: [{ v: v.id, q: 1 }] })).data;
+    const token = url.split('/').pop();
+    assert.equal(mails.length, 0, 'nada sai antes do pagamento');
+    const page = (await shop.call(url)).data;
+    assert.ok(page.includes('Falar no WhatsApp') && page.includes('wa.me/5511959460333'));
+    await shop.call(`/api/pedido/${token}/simular`, 'POST', {});
+    await shop.call(`/api/pedido/${token}/simular`, 'POST', {});
+    for (let i = 0; i < 50 && mails.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(mails.length, 2, 'cliente e cópia para a loja, uma vez só');
+    const [client, store] = mails;
+    assert.equal(client.path, '/v3/smtp/email');
+    assert.equal(client.key, 'chave-teste');
+    assert.equal(client.body.to[0].email, 'maria@example.com');
+    assert.equal(client.body.sender.email, 'pedidos@liquidaprime.com.br');
+    assert.equal(client.body.replyTo.email, 'loja@example.com');
+    assert.match(client.body.subject, /^Pedido LP-\w+ confirmado$/);
+    assert.ok(client.body.htmlContent.includes(p.name.replace(/&/g, '&amp;')) && client.body.htmlContent.includes(`/pedido/${token}`));
+    assert.equal(store.body.to[0].email, 'loja@example.com');
+    assert.ok((await shop.call(url)).data.includes('Mandamos a confirmação para maria@example.com'));
+
+    const o = (await shop.call('/api/admin/pedidos')).data[0];
+    await shop.call(`/api/admin/pedidos/${o.id}/enviar`, 'POST', { tracking: 'BR<123>' });
+    for (let i = 0; i < 50 && mails.length < 3; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(mails.length, 3);
+    assert.match(mails[2].body.subject, /enviado$/);
+    assert.ok(mails[2].body.htmlContent.includes('BR&lt;123&gt;'), 'rastreio escapado');
+
+    // Se o Brevo falhar, a loja segue e o painel avisa.
+    down = true;
+    const r2 = (await shop.call('/api/pedidos', 'POST', { ...customer, method: 'pix', items: [{ v: v.id, q: 1 }] })).data;
+    assert.equal((await shop.call(`/api/pedido/${r2.url.split('/').pop()}/simular`, 'POST', {})).status, 200);
+    let alert = '';
+    for (let i = 0; i < 50 && !alert; i++) { await new Promise((r) => setTimeout(r, 20)); alert = (await shop.call('/api/admin/pedidos')).data[0].alert; }
+    assert.match(alert, /WhatsApp/);
+  } finally {
+    brevo.close();
   }
 });

@@ -46,6 +46,7 @@ e aqui fica só a referência.
 | `src/server.js` | Servidor HTTP e todas as rotas da loja, API e webhook |
 | `src/pages.js` | HTML das páginas da vitrine (renderizado no servidor) |
 | `src/orders.js` | Carrinho, frete, cupons, pedidos, estoque, expiração |
+| `src/email.js` | E-mails ao cliente pelo Brevo: pedido pago (cópia para a loja) e pedido enviado, uma vez só (`orders.emailed`) |
 | `src/frete.js` | Cotação no SuperFrete (PAC, SEDEX, Mini Envios), peso = ml, caixa ou envelope |
 | `src/payments.js` | PagBank: Pix direto (QR na loja) e cartão via Checkout PagBank, assinatura do aviso |
 | `src/admin.js` | Painel: login, produtos, fotos, pedidos, cupons, configurações |
@@ -86,13 +87,14 @@ e aqui fica só a referência.
   texto sai comprimido (brotli/gzip) e JS/CSS têm `?v=` para cache de um ano. Ao mudar `public/`, reinicie a loja.
 - **Textos legais** (trocas, privacidade, termos): em `infoPage` de `src/pages.js`, puxam razão social, CNPJ, endereço e e-mail das configurações. Ao mudar, atualize `LEGAL_UPDATED`. Pontos em aberto (decants na Anvisa, importados, fotos das marcas): ver com contador ou advogado.
 - **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck).
-- Limites atuais (sem e-mail, sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.
+- **E-mail (desde 17/12/2026):** Brevo (`BREVO_API_KEY`, remetente `EMAIL_FROM`), sai quando o pedido vira pago e quando é marcado como enviado. Falha vira alerta no painel. WhatsApp não é automático (API paga): só botão wa.me com o número do pedido.
+- Limites atuais (sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.
 
 ## Publicação (decidido, ainda não feito)
 
 - Domínio `liquidaprime.com.br`, hospedagem Railway (plano Hobby, volume em `/data`).
 - O `Dockerfile` exige o volume montado em `/data` (`REQUIRE_VOLUME=1`).
-- Variáveis na Railway: `BASE_URL`, `TRUST_PROXY=x-real-ip`, `PAGBANK_TOKEN`, `SUPERFRETE_TOKEN`.
+- Variáveis na Railway: `BASE_URL`, `TRUST_PROXY=x-real-ip`, `PAGBANK_TOKEN`, `SUPERFRETE_TOKEN`, `BREVO_API_KEY`.
 - O DNS do registro.br não aceita CNAME na raiz: usar DNS da Cloudflare (só DNS, nuvem cinza)
   para ter `liquidaprime.com.br` e `www` apontando para a Railway.
 - Só uma cópia da loja rodando por vez (SQLite local).
@@ -100,5 +102,5 @@ e aqui fica só a referência.
 ## Pendências para vender
 
 Token do PagBank e compra real de teste (Pix e cartão), estoque real dos perfumes,
-token do SuperFrete e CEP de origem, dados da empresa (razão social, CNPJ, endereço, e-mail),
+token do SuperFrete e CEP de origem, chave do Brevo com domínio autenticado, dados da empresa (razão social, CNPJ, endereço, e-mail),
 revisão dos textos legais. A tela Resumo do painel mostra o que falta.
