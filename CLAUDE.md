@@ -68,7 +68,7 @@ e aqui fica só a referência.
   Formato da API seguido pela documentação do PagBank; ainda falta conferir no sandbox (Pix em `charges[].payment_method`, QR em `qr_code.text`).
 - **Catálogo:** na 1ª vez que a loja liga (inclusive em produção), `db.js` apaga exemplos de roupas/tênis
   e carrega `catalogo.js` uma vez só (marca `catalogo_perfumaria` nas configurações). Depois, tudo se edita no painel.
-  Estoque inicial é fictício (5 por tamanho, 10 nos decants): o Ruben ajusta antes de vender.
+  Estoque inicial: 10 em cada tamanho (frascos e decants), definido pelo Ruben em 17/12; depois se ajusta no painel.
 - **Perfumes:** cada produto tem gênero (Unissex aparece em masculinos e femininos), famílias olfativas
   (texto com vírgulas) e notas (JSON topo/coração/fundo). Cada tamanho pode ter preço próprio (`variants.price`);
   com todos os tamanhos com preço, o preço do produto acompanha o mais barato ("a partir de").

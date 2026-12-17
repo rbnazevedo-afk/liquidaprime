@@ -50,7 +50,7 @@ Variáveis do serviço:
 | `TRUST_PROXY` | `x-real-ip` |
 | `PAGBANK_TOKEN` | do PagBank, digitado no painel da Railway |
 
-- A loja já vem com 27 produtos cadastrados (fotos, notas, preços por tamanho), também na versão publicada. O estoque deles é de mentira (5 por tamanho): ajuste no painel antes de vender. Desconto no Pix começa em 10% (painel, Configurações).
+- A loja já vem com 27 produtos cadastrados (fotos, notas, preços por tamanho), também na versão publicada. O estoque começa com 10 unidades em cada tamanho (frascos e decants), como o Ruben pediu em 17/12: ajuste no painel quando vender ou receber mercadoria. Desconto no Pix começa em 10% (painel, Configurações).
 - Todo outro endereço, como o `www`, leva para o de `BASE_URL`.
 - O código do primeiro acesso ao painel aparece nos registros (logs) da Railway.
 - Use apenas uma cópia da loja rodando por vez.
