@@ -78,6 +78,7 @@ before(async () => {
     if (url.pathname.startsWith('/qrcode/')) { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG); }
     if (req.method === 'POST') {
       const body = JSON.parse(raw);
+      if (!Object.keys(body).length) return send({ error_messages: [{ code: '40002', description: 'invalid_parameter' }] }, 400);
       pb.bodies.push({ path: url.pathname, body });
       if (url.pathname === '/checkouts') {
         const id = `CHEC_${String(pb.checkouts.size + 1).padStart(4, '0')}`;
