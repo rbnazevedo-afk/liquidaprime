@@ -226,6 +226,11 @@ input[type=radio], input[type=checkbox] { accent-color: #000; width: 1.125rem; h
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
 .fields label { display: grid; font-weight: 600; align-content: start; }
 .fields .w2 { grid-column: 1 / -1; }
+.fields label > span small { font-weight: 400; color: var(--soft); }
+.fields .addr { margin-top: 0; }
+.addr-ok { margin: -.25rem 0 0; color: var(--ink); }
+.addr-ok span::before { content: "✓ "; color: var(--green); font-weight: 700; }
+.compl-add { margin: 0; align-self: end; padding-bottom: .625rem; }
 .fields [aria-invalid="true"] { border: 2px solid var(--red); }
 .pay { display: grid; gap: .75rem; margin-top: 1rem; }
 .pay label { display: flex; gap: .875rem; padding: 1rem; border: 1px solid #8b929d; border-radius: 4px; cursor: pointer; }

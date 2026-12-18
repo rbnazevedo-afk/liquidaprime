@@ -413,24 +413,28 @@ export const cartPage = () => layout({ title: 'Carrinho', path: '/carrinho', noi
 
 export function checkoutPage() {
   const s = settings();
-  const field = (name, label, attrs, cls = '') => html`<label class="${cls}">${label}<input name="${name}" ${raw(attrs)}></label>`;
+  const field = (name, label, attrs, cls = '', hint = '') => html`<label class="${cls}"><span>${label}${hint && html` <small>${hint}</small>`}</span><input name="${name}" ${raw(attrs)}></label>`;
   return layout({ title: 'Finalizar compra', path: '/checkout', noindex: true, bare: true, body: html`<div class="wrap checkout" data-checkout>
 <h1>Finalizar compra</h1>
 <form class="co" novalidate>
   <div class="co-main">
     <section><h2>Seus dados</h2><div class="fields">
       ${field('name', 'Nome completo', 'required autocomplete="name" maxlength="100"', 'w2')}
-      ${field('email', 'E-mail', 'type="email" required autocomplete="email" maxlength="120"')}
-      ${field('phone', 'Celular com DDD', 'type="tel" required autocomplete="tel-national" inputmode="tel" maxlength="16" data-mask="phone"')}
-      ${field('cpf', 'CPF', 'required inputmode="numeric" maxlength="14" data-mask="cpf"')}
+      ${field('email', 'E-mail', 'type="email" required autocomplete="email" maxlength="120"', '', 'para avisos da entrega')}
+      ${field('phone', 'Celular com DDD', 'type="tel" required autocomplete="tel-national" inputmode="tel" maxlength="16" data-mask="phone"', '', 'para avisos da entrega')}
+      ${field('cpf', 'CPF', 'required inputmode="numeric" maxlength="14" data-mask="cpf"', '', 'exigido para o pagamento')}
     </div></section>
     <section><h2>Entrega</h2><div class="fields">
       ${field('cep', 'CEP', 'required inputmode="numeric" autocomplete="postal-code" maxlength="9" data-mask="cep"')}
-      ${field('street', 'Rua', 'required autocomplete="address-line1" maxlength="120"', 'w2')}
+      <p class="addr-ok w2" data-addr hidden><span data-addr-text></span> <button type="button" class="link" data-addr-edit>Alterar</button></p>
+      <div class="fields addr w2" data-addr-fields hidden>
+        ${field('street', 'Rua', 'required autocomplete="address-line1" maxlength="120"', 'w2')}
+        ${field('district', 'Bairro', 'required maxlength="80"')}
+        ${field('city', 'Cidade', 'required autocomplete="address-level2" maxlength="80"')}
+      </div>
       ${field('number', 'Número', 'required maxlength="20"')}
-      ${field('complement', 'Complemento (opcional)', 'autocomplete="address-line2" maxlength="80"')}
-      ${field('district', 'Bairro', 'required maxlength="80"')}
-      ${field('city', 'Cidade', 'required autocomplete="address-level2" maxlength="80"')}
+      <p class="compl-add" data-compl-add><button type="button" class="link" data-compl>+ Adicionar complemento</button></p>
+      ${field('complement', 'Complemento', 'autocomplete="address-line2" maxlength="80" placeholder="Apto, bloco, casa"', 'w2', 'opcional')}
     </div></section>
     <section><h2>Pagamento</h2><div class="pay">
       <label><input type="radio" name="method" value="pix" checked><span><b>Pix</b><small>${s.pix_discount > 0 ? `${s.pix_discount}% de desconto. ` : ''}O QR Code aparece na próxima tela e vale por 30 minutos.</small></span></label>
