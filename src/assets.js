@@ -1,6 +1,6 @@
 // Arquivos de public/ lidos uma vez ao ligar a loja, com uma "versão" (hash) para o
 // navegador guardar em cache sem risco de usar arquivo velho depois de uma atualização.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
@@ -24,3 +24,9 @@ export const STORE_CSS = files.get('/loja.css').data.toString('utf8');
 export const STORE_CSS_HASH = `'sha256-${hash(STORE_CSS, 'base64')}'`;
 
 export const FONTS = ['/fontes/sofia-sans.woff2', '/fontes/sofia-sans-extra-condensed.woff2'];
+
+// Fotos do catálogo com versão de 400 px (public/catalogo/<nome>-400.webp, skill /leve): os cards
+// pedem a menor e o navegador só baixa a de 800 px quando a tela precisa (computador com tela de alta definição).
+const CATALOGO_DIR = join(PUBLIC_DIR, 'catalogo');
+const SMALL = new Set(readdirSync(CATALOGO_DIR).filter((f) => f.endsWith('-400.webp')).map((f) => `/catalogo/${f.replace('-400.webp', '.webp')}`));
+export const cardSrcset = (src) => (SMALL.has(src) ? `${src.replace(/\.webp$/, '-400.webp')} 400w, ${src} 800w` : '');

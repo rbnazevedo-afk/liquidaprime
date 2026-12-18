@@ -143,6 +143,12 @@ test('vitrine rápida no celular: CSS no HTML liberado pela CSP, fontes própria
   const font = await demo.call('/fontes/sofia-sans.woff2');
   assert.equal(font.status, 200);
   assert.equal(font.headers.get('content-type'), 'font/woff2');
+  // Skill /leve: cards do catálogo oferecem a foto de 400 px, e ela existe.
+  const small = data.match(/srcset="(\/catalogo\/[a-z0-9-]+-400\.webp) 400w, \/catalogo\/[a-z0-9-]+\.webp 800w"/);
+  assert.ok(small, 'card sem a versão pequena da foto');
+  const foto = await demo.call(small[1]);
+  assert.equal(foto.status, 200);
+  assert.equal(foto.headers.get('content-type'), 'image/webp');
 });
 
 test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tamanho', async () => {
