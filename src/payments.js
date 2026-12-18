@@ -44,12 +44,14 @@ async function pb(method, path, body, idempotencyKey) {
 const isoDate = (ms) => new Date(ms - 3 * 3_600_000).toISOString().replace(/\.\d{3}Z$/, '-03:00');
 const link = (links, rel) => (links ?? []).find((l) => l.rel === rel)?.href;
 
-function customerOf(order) {
+// A API de Pedidos (Pix) e a de Checkout (cartão) pedem o telefone em formatos diferentes:
+// Pedidos usa a lista "phones" com country "55"; Checkout usa um só "phone" com "+55" e celular de 9 dígitos começando com 9.
+function customerOf(order, checkout = false) {
   const phone = digits(order.phone).replace(/^55(?=\d{10,11}$)/, '');
-  return {
-    name: order.name, email: order.email, tax_id: digits(order.cpf),
-    ...(phone.length >= 10 && { phones: [{ country: '55', area: phone.slice(0, 2), number: phone.slice(2), type: 'MOBILE' }] }),
-  };
+  const area = phone.slice(0, 2), number = phone.slice(2);
+  const base = { name: order.name, email: order.email, tax_id: digits(order.cpf) };
+  if (checkout) return { ...base, ...(/^9\d{8}$/.test(number) && { phone: { country: '+55', area, number } }) };
+  return { ...base, ...(phone.length >= 10 && { phones: [{ country: '55', area, number, type: 'MOBILE' }] }) };
 }
 
 // Cada item leva o número do pedido da loja, para achar o pedido mesmo que o PagBank troque a referência.
@@ -108,7 +110,7 @@ export function checkoutBody(order, items, settings) {
   return {
     reference_id: order.code,
     expiration_date: isoDate(order.expires),
-    customer: customerOf(order),
+    customer: customerOf(order, true),
     items: itemsFor(order, items),
     payment_methods: [{ type: 'CREDIT_CARD' }],
     payment_methods_configs: [{ type: 'CREDIT_CARD', config_options: cardConfig }],
