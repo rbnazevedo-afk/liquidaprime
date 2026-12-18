@@ -113,8 +113,8 @@ const footer = (cats) => html`<footer class="foot"><div class="wrap">
 export function installmentText(price) {
   const s = settings();
   const n = Math.min(s.installments_free, Math.floor(price / 500));
-  if (n > 1) return `${n}x de ${brl(Math.ceil(price / n))} sem juros`;
-  return s.installments_max > 1 ? `ou em até ${s.installments_max}x no cartão` : '';
+  // Só parcela sem juros com valor; nunca "até 12x" sem valor (pedido do Ruben, rodada 4 de UX).
+  return n > 1 ? `${n}x de ${brl(Math.ceil(price / n))} sem juros` : '';
 }
 const pixPrice = (price) => Math.round(price * (1 - settings().pix_discount / 100));
 // Tamanhos do card: "100 ml" ou "50, 100 e 200 ml" (pedido do Ruben: o card mostra o ml).
@@ -135,7 +135,7 @@ function cardTerms(price) {
 }
 // Preço da página do produto; troca sozinho quando o cliente escolhe outro tamanho.
 const priceBlock = (price, old, s, from = false) => html`<p class="price xl">${from && html`<small>A partir de</small>`}${old > price && html`<s>${brl(old)}</s>`}<strong>${brl(price)}</strong>${old > price && html` <span class="off-inline">-${Math.round((1 - price / old) * 100)}%</span>`}</p>
-    <p class="terms">${s.pix_discount > 0 && html`<b>${brl(pixPrice(price))} no Pix (${s.pix_discount}% de desconto)</b><br>`}${installmentText(price)}</p>`;
+    <p class="terms">${s.pix_discount > 0 && html`<b>${brl(pixPrice(price))} no Pix (${s.pix_discount}% de desconto)</b>`}${s.pix_discount > 0 && installmentText(price) && html`<br>`}${installmentText(price)}</p>`;
 
 const stars = (r, n) => html`<span class="stars" aria-label="Nota ${r.toFixed(1).replace('.', ',')} de 5, ${n} ${n === 1 ? 'avaliação' : 'avaliações'}"><i aria-hidden="true">${'★'.repeat(Math.round(r))}${'☆'.repeat(5 - Math.round(r))}</i> (${n})</span>`;
 
@@ -402,7 +402,7 @@ ${p.description && html`<section class="desc"><h2>Sobre o produto</h2>${p.descri
 <section class="reviews" id="avaliacoes"><h2>Avaliações</h2>${reviews.length ? html`<ul>${reviews.map((r) => html`<li><span class="stars"><i aria-label="Nota ${r.rating} de 5">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</i></span>${r.text && html`<p>${r.text}</p>`}<small>${r.name}, compra verificada em ${new Date(r.created).toLocaleDateString('pt-BR')}</small></li>`)}</ul>` : html`<p>Ainda sem avaliações. Só quem comprou pode avaliar.</p>`}</section>
 ${related.length > 0 && html`<section class="shelf"><div class="shelf-h"><h2>Veja também</h2><a href="/c/${p.category_slug}">Ver todos</a></div>${grid(related)}</section>`}
 </div>
-${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`<small>A partir de</small>`}<strong>${brl(p.price)}</strong><small>${installmentText(p.price)}</small></span><button class="btn gold" data-buybar>Comprar agora</button></div>`}` });
+${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`<small>A partir de</small>`}<strong>${brl(p.price)}</strong>${installmentText(p.price) && html`<small>${installmentText(p.price)}</small>`}</span><button class="btn gold" data-buybar>Comprar agora</button></div>`}` });
 }
 
 // ---------- Carrinho, finalização e favoritos ----------

@@ -748,6 +748,15 @@ test('vitrine: card mostra o ml e só a linha do Pix', async () => {
   assert.match(cards.join(''), /no Pix<\/b>/);
 });
 
+test('produto: preço e barra de compra sem "até 12x" sem valor', async () => {
+  const shop = await startShop();
+  const href = (await shop.call('/masculinos')).data.match(/href="(\/p\/[^"]+)"/)[1];
+  const page = (await shop.call(href)).data;
+  assert.ok(!/até \d+x/.test(page), 'nada de "até 12x" sem valor da parcela');
+  assert.match(page, /no Pix \(10% de desconto\)<\/b><\/p>/);
+  assert.match(page, /<div class="buybar"><span>[\s\S]*?<strong>R\$[^<]+<\/strong><\/span>/);
+});
+
 test('vitrine: home com no máximo 4 prateleiras e sem perfume repetido', async () => {
   const shop = await startShop();
   const home = (await shop.call('/')).data;
