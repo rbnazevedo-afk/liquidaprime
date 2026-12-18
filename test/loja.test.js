@@ -766,6 +766,19 @@ test('vitrine: busca sem resultado sugere caminhos', async () => {
   assert.match(page, /<h2>Mais vendidos<\/h2>[\s\S]*<article class="card/);
 });
 
+test('vitrine: busca acha o perfume mesmo com erro de digitação', async () => {
+  const shop = await startShop();
+  const names = async (q) => (await shop.call(`/api/sugestoes?q=${encodeURIComponent(q)}`)).data.map((p) => p.name);
+  assert.ok((await names('latafa')).some((n) => n.startsWith('Asad')), 'latafa acha Lattafa');
+  assert.ok((await names('assad')).some((n) => n.startsWith('Asad')), 'letra a mais');
+  assert.ok((await names('armaff club')).some((n) => n.startsWith('Club de Nuit')), 'erro em uma palavra e outra pela metade');
+  const page = (await shop.call('/busca?q=latafa')).data;
+  assert.match(page, /Mostrando resultados para "lattafa"/);
+  assert.match(page, /<article class="card/);
+  assert.equal((await names('xyzzz')).length, 0, 'palavra sem parecida continua sem resultado');
+  assert.doesNotMatch((await shop.call('/busca?q=lattafa')).data, /Mostrando resultados para/, 'busca certa não mostra aviso');
+});
+
 test('vitrine: textos curtos no tom das redes', async () => {
   const shop = await startShop();
   const home = (await shop.call('/')).data;

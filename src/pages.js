@@ -1,7 +1,7 @@
 // Páginas da loja, montadas no servidor para abrir rápido e aparecer no Google.
 import { html, raw, jsonScript, brl } from './util.js';
-import { all, settings, categories, listProducts, variantsOf, brands, families } from './db.js';
-import { slugify } from './util.js';
+import { all, settings, categories, listProducts, searchWords, variantsOf, brands, families } from './db.js';
+import { slugify, normalize } from './util.js';
 import { STATUS, itemsOf } from './orders.js';
 import { BASE_URL, simulated, PRODUCTION } from './payments.js';
 import { asset, STORE_CSS, FONTS } from './assets.js';
@@ -232,6 +232,8 @@ export function listing({ url, category, offer, preset = {} }) {
   const page = Math.min(1000, Math.max(1, Math.floor(Number(sp.get('pagina'))) || 1));
   const { items, total } = listProducts({ ...f, limit: PAGE, offset: (page - 1) * PAGE });
   const pages = Math.ceil(total / PAGE);
+  // Busca corrigida (erro de digitação): avisa qual palavra a loja procurou.
+  const fixed = q && (() => { const w = searchWords(q).join(' '); return w !== normalize(q).split(/\s+/).filter(Boolean).slice(0, 6).join(' ') ? w : ''; })();
   const title = preset.title ?? category?.name ?? (offer ? 'Ofertas' : q ? `Resultados para "${q}"` : 'Todos os perfumes');
   const sizes = all(`SELECT DISTINCT v.label FROM variants v JOIN products p ON p.id = v.product_id JOIN categories c ON c.id = p.category_id
     WHERE p.active = 1 AND v.stock > 0 AND (? = '' OR c.slug = ?) ORDER BY v.position, v.label LIMIT 40`, f.category ?? '', f.category ?? '').map((r) => r.label);
@@ -269,6 +271,7 @@ export function listing({ url, category, offer, preset = {} }) {
     body: html`<div class="wrap list">
 <div class="list-h"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
 ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
+${fixed && total > 0 && html`<p class="list-intro">Mostrando resultados para "${fixed}".</p>`}
 <div class="list-body">
 <form class="filters" method="get" data-filters>
   ${q && html`<input type="hidden" name="q" value="${q}">`}
