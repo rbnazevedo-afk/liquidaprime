@@ -378,6 +378,10 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .fchips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; margin-bottom: 1.25rem; }
   .fchips li { flex: none; }
 }
+/* Tablet (600 a 900 px): 3 perfumes por linha em vez de 2 enormes. */
+@media (min-width: 600px) and (max-width: 900px) {
+  .grid, .list-body .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 /* Tela estreita: o menu rola para o lado e o fim some aos poucos, para mostrar que há mais. */
 @media (max-width: 380px) {
   .cats .wrap { width: 100%; padding-inline: 1rem 2.5rem; mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
