@@ -146,13 +146,21 @@ async function checkAdminRoutes() {
 
 // ---------- Parte 2: site no ar ----------
 
+// Site reiniciando (versão nova sendo publicada): sem resposta ou 502/503/504. Espera e tenta de novo.
+const DOWN = (status) => status === 0 || (status >= 502 && status <= 504);
 async function req(path, init = {}) {
   const url = path.startsWith('http') ? path : SITE + path;
-  try {
-    const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000), ...init, headers: { 'User-Agent': 'LiquidaPrime-verificacao-de-seguranca', ...init.headers } });
-    const text = await r.text().catch(() => '');
-    return { status: r.status, headers: r.headers, text };
-  } catch (e) { return { status: 0, headers: new Headers(), text: '', error: e.cause?.code ?? e.message }; }
+  let out;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 20_000));
+    try {
+      const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000), ...init, headers: { 'User-Agent': 'LiquidaPrime-verificacao-de-seguranca', ...init.headers } });
+      const text = await r.text().catch(() => '');
+      out = { status: r.status, headers: r.headers, text };
+    } catch (e) { out = { status: 0, headers: new Headers(), text: '', error: e.cause?.code ?? e.message }; }
+    if (!DOWN(out.status) || url.startsWith('http://')) return out;
+  }
+  return out;
 }
 const post = (path, body, headers = {}) => req(path, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'Content-Type': 'application/json', Origin: SITE, ...headers } });
 
@@ -174,6 +182,9 @@ async function checkSite() {
   const host = url.hostname;
   const root = host.replace(/^www\./, '');
   const https = url.protocol === 'https:';
+  // Loja fora do ar (mesmo depois de 1 minuto): o resto não dá para conferir.
+  const alive = await req('/saude');
+  if (DOWN(alive.status)) return fail('Endereços', 'Loja fora do ar', `/saude sem resposta (${alive.status || alive.error}) por mais de 1 minuto. Confira a Railway.`);
 
   // Certificado e domínio
   let A = 'Certificado e domínio';
@@ -280,13 +291,16 @@ async function checkSite() {
     ['GET', '/api/admin/produtos'], ['GET', '/api/admin/cupons'], ['GET', '/api/admin/homologacao'], ['POST', '/api/admin/2etapas/chave'],
     ['POST', '/api/admin/produtos'], ['DELETE', '/api/admin/produtos/1'], ['PUT', '/api/admin/config'], ['POST', '/api/admin/pedidos/1/aprovar']];
   const leaked = [];
+  const down = [];
   for (const [method, p] of PRIVATE) {
     const r = method === 'GET' ? await req(p) : await req(p, { method, body: '{}', headers: { 'Content-Type': 'application/json', Origin: SITE, Cookie: 'lp_admin=invalido' } });
-    // 401 = pediu login; 404 = a função ainda não existe nesta versão do site.
-    if (![401, 404].includes(r.status)) leaked.push(`${method} ${p} (${r.status})`);
+    // 401 = pediu login; 404 = a função ainda não existe nesta versão do site; fora do ar não é vazamento.
+    if (DOWN(r.status)) down.push(`${method} ${p} (${r.status || r.error})`);
+    else if (![401, 404].includes(r.status)) leaked.push(`${method} ${p} (${r.status})`);
   }
+  if (down.length) warn(A, 'Site fora do ar durante a verificação', `${down.join(', ')}: sem resposta mesmo depois de 1 minuto. Se repetir, confira a Railway.`);
   if (leaked.length) fail(A, 'Parte do painel abre sem login', leaked.join(', '));
-  else ok(A, `${PRIVATE.length} funções do painel pedem login`, 'pedidos, clientes, backup, preços, aprovar pagamento...');
+  else if (!down.length) ok(A, `${PRIVATE.length} funções do painel pedem login`, 'pedidos, clientes, backup, preços, aprovar pagamento...');
 
   const csrf = await post('/api/admin/entrar', { password: 'x' }, { Origin: 'https://site-falso.example', 'Sec-Fetch-Site': 'cross-site' });
   if (csrf.status === 403) ok(A, 'Pedido vindo de outro site é recusado (CSRF)');
