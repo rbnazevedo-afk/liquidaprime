@@ -49,14 +49,14 @@
 
 Atualize esta lista quando resolver uma ou achar outra.
 
-1. **Tela pula no celular** (CLS 0,23 a 0,32 em Masculinos, Mais vendidos e Produto; meta 0,1).
-   No computador chegou a 0,7 em uma medição. Elementos: `header.top`, `main`, `footer.foot`, cards.
-   Causa provável: troca da fonte de reserva pela Sofia Sans (`font-display: swap`) muda a largura do
-   texto. Solução provável: fonte de reserva com medidas iguais (ver "Fontes").
-2. **Fotos dos cards em 800 px** mostradas em ~118 px (celular) e ~300 px (computador): cada card
-   baixa 3 a 4 vezes mais que o necessário. Solução: versão de 400 px do catálogo + `srcset`.
-   Fotos enviadas pelo painel (pasta `/fotos/`) também são grandes; uma versão menor no envio
-   mexe no painel e precisa do ok do Ruben antes.
+1. ~~Tela pula no celular~~ (resolvido 18/12): fontes de reserva "Sofia Sans Reserva" e "Sofia Cond Reserva"
+   em `public/loja.css`, medidas tiradas comparando com Arial (Liberation Sans) no Chromium. Se a fonte
+   da loja mudar, refaça as medidas (largura de um texto de amostra e ascent/descent com `measureText`).
+2. ~~Fotos dos cards em 800 px~~ (resolvido 18/12 para o catálogo): `public/catalogo/<nome>-400.webp` +
+   `srcset` em `card()` via `cardSrcset()` de `src/assets.js`. Foto nova no catálogo precisa da versão
+   `-400` (gerar com canvas do Chromium, qualidade 0,85). Fotos enviadas pelo painel (`/fotos/`) seguem
+   grandes: versão menor no envio mexe no painel e precisa do ok do Ruben. A comparação visual dá até
+   ~0,12% de pixels diferentes nas bordas dos frascos (só o redimensionamento, invisível a olho nu).
 3. **Logo do topo** em 192 px para 56 px na tela; **logo do rodapé** 364 px para 144 px. Ganho pequeno (~15 KB).
 4. **CSS único de 29 KB** embutido em toda página; cada página usa só 20 a 37% dele. Primeiro passo:
    achar regras que nenhuma página usa.
