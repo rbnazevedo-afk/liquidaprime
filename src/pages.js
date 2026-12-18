@@ -4,7 +4,7 @@ import { all, settings, categories, listProducts, searchWords, variantsOf, brand
 import { slugify, normalize } from './util.js';
 import { STATUS, itemsOf } from './orders.js';
 import { BASE_URL, simulated, PRODUCTION } from './payments.js';
-import { asset, STORE_CSS, FONTS } from './assets.js';
+import { asset, STORE_CSS, FONTS, cardSrcset } from './assets.js';
 import { freteReady } from './frete.js';
 import { emailReady } from './email.js';
 
@@ -141,7 +141,7 @@ const stars = (r, n) => html`<span class="stars" aria-label="Nota ${r.toFixed(1)
 
 export function card(p, eager = false) {
   return html`<article class="card${p.stock ? '' : ' out'}">
-    <div class="pic"><img src="${p.images[0] ?? '/icone.svg'}" alt="" width="400" height="400" ${!eager && raw('loading="lazy"')}>
+    <div class="pic"><img src="${p.images[0] ?? '/icone.svg'}" ${cardSrcset(p.images[0]) && html`srcset="${cardSrcset(p.images[0])}" sizes="(max-width: 599px) 50vw, (max-width: 900px) 33vw, 300px"`} alt="" width="400" height="400" ${!eager && raw('loading="lazy"')}>
       ${p.off > 0 && html`<span class="off">-${p.off}%</span>`}
       <button class="fav" data-fav="${p.id}" aria-label="Favoritar ${p.name}" aria-pressed="false">${icon('heart')}</button></div>
     ${p.families?.length > 0 && html`<p class="fams">${p.families.slice(0, 2).join(' · ')}</p>`}
