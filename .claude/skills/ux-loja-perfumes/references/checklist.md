@@ -24,6 +24,7 @@ Para cada item: **P** (passa), **N** (não passa) ou **—** (não se aplica). T
 - [ ] Ao menos 30–40% das categorias representadas (H3)
 - [ ] No máximo 4 seções de produtos (H4)
 - [ ] Nenhum produto repetido entre seções (H4)
+- [ ] Selos de confiança logo abaixo do título, antes da primeira prateleira, compactos no celular (H5)
 
 ## Categoria e listas (`/c/...`, `/masculinos`, `/femininos`, `/marca/...`, `/familia/...`, `/mais-vendidos`, `/ofertas`)
 

@@ -99,7 +99,7 @@ largura, o que acontece, regra violada (com fonte) e foto. Depois classifique:
 
 Impacto alto = atrapalha achar ou comprar um perfume, ou está quebrado.
 
-### 3. Propor no máximo 5 mudanças e ESPERAR
+### 3. Propor no máximo 10 mudanças e ESPERAR
 
 Mostre ao Ruben, em português simples: o problema (com foto), a mudança proposta, o que sai da
 tela e o risco. Use um cartão de decisão ou uma lista numerada. **Não implemente nada antes do ok.**

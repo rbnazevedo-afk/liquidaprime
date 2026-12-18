@@ -184,14 +184,14 @@ export function home() {
   <h1>Perfumes originais, preço de outlet</h1>
   ${cats.length > 0 && html`<ul class="chips quick" aria-label="Categorias">${cats.map((c) => html`<li><a href="/c/${c.slug}">${SHORT_CAT[c.slug] ?? c.name}</a></li>`)}<li><a href="/familias">Famílias olfativas</a></li></ul>`}
 </div></section>
-${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
-${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 4 : 0)}</section>
-${i === 0 && html`<section class="wrap facts"><ul>
+${cats.length > 0 && html`<section class="wrap facts"><ul>
   <li>${icon('seal')}<span><b>100% originais</b></span></li>
-  <li>${icon('trophy')}<span><b>Desde 2015</b>, com CNPJ ativo</span></li>
+  <li>${icon('trophy')}<span><b>Satisfação garantida</b> desde 2015</span></li>
   <li>${icon('lock')}<span>${s.pix_discount > 0 ? html`<b>${s.pix_discount}% de desconto</b> no Pix` : html`<b>Pix ou cartão</b> pelo PagBank`}</span></li>
   <li>${icon('back')}<span><b>7 dias</b> para devolver</span></li>
-</ul></section>`}`)}
+</ul></section>`}
+${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
+${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 4 : 0)}</section>`)}
 ${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Escolha pela família olfativa</h2><a href="/familias">Ver todas</a></div><ul class="chips">${families().map((f) => html`<li><a href="/familia/${slugify(f.name)}">${f.name}</a></li>`)}</ul></section>
 <section class="wrap shelf"><div class="shelf-h"><h2>Marcas</h2><a href="/marcas">Ver todas</a></div><ul class="chips">${brands().map((b) => html`<li><a href="/marca/${slugify(b.name)}">${b.name}</a></li>`)}</ul></section>`}`,
   });
