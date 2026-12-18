@@ -55,6 +55,7 @@ e aqui fica só a referência.
 | `src/admin.js` | Painel: login, produtos, fotos, pedidos, cupons, configurações |
 | `src/db.js` | SQLite (`node:sqlite`): tabelas, configurações padrão, carga do catálogo inicial |
 | `src/catalogo.js` | Catálogo inicial de perfumes (preços de referência: The King of Parfums/Decants) |
+| `src/catalogo-atlantico.js` | Perfumes da Atlântico Stor acima de R$ 200 (18/12/2026): preço = custo + 30%, estoque = o da Atlântico até 10. Montado a partir da Atlântico e da Fragrantica (fotos e notas) |
 | `public/catalogo/` | Fotos dos frascos do catálogo inicial (imagens de divulgação das marcas, 800x800 webp) |
 | `src/backup.js` | Cópia de segurança: .zip com `loja.db` (retrato por `VACUUM INTO`) e fotos, baixado no Resumo do painel (`GET /api/admin/backup`); data em `last_backup` |
 | `src/util.js` | HTML seguro, dinheiro, CPF, CEP para estado/região, limite de tentativas |
@@ -82,6 +83,7 @@ e aqui fica só a referência.
 - **Catálogo:** na 1ª vez que a loja liga (inclusive em produção), `db.js` apaga exemplos de roupas/tênis
   e carrega `catalogo.js` uma vez só (marca `catalogo_perfumaria` nas configurações). Depois, tudo se edita no painel.
   Estoque inicial: 10 em cada tamanho, definido pelo Ruben em 17/12; depois se ajusta no painel.
+  Perfumes da Atlântico (`catalogo-atlantico.js`): cada chave entra uma vez só (anotada em `catalogo_atlantico`); perfume novo no arquivo entra no próximo início, apagado no painel não volta.
   Decants: a loja não vende mais. A migração `sem_decants` (uma vez só) desativa os decants já cadastrados e esconde a categoria.
 - **Perfumes:** cada produto tem gênero (Unissex aparece em masculinos e femininos), famílias olfativas
   (texto com vírgulas) e notas (JSON topo/coração/fundo). Cada tamanho pode ter preço próprio (`variants.price`);
