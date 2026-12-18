@@ -1,7 +1,7 @@
 // Páginas da loja, montadas no servidor para abrir rápido e aparecer no Google.
 import { html, raw, jsonScript, brl } from './util.js';
-import { all, settings, categories, listProducts, variantsOf, brands, families } from './db.js';
-import { slugify } from './util.js';
+import { all, settings, categories, listProducts, searchWords, variantsOf, brands, families } from './db.js';
+import { slugify, normalize } from './util.js';
 import { STATUS, itemsOf } from './orders.js';
 import { BASE_URL, simulated, PRODUCTION } from './payments.js';
 import { asset, STORE_CSS, FONTS } from './assets.js';
@@ -221,45 +221,55 @@ export function listing({ url, category, offer, preset = {} }) {
   const q = (sp.get('q') ?? '').slice(0, 80);
   const money = (k) => { const n = Math.round(Number((sp.get(k) ?? '').replace(',', '.')) * 100); return n > 0 && n < 1e9 ? n : 0; };
   const pick = (k, list) => { const v = sp.get(k) ?? ''; return list.includes(v) ? v : undefined; };
+  // Marca, família e tamanho: mais de uma escolha (?marca=A&marca=B).
+  const picks = (k, ok) => [...new Set(sp.getAll(k))].filter(ok).slice(0, 20);
   const allBrands = brands().map((b) => b.name);
   const allFamilies = families().map((f) => f.name);
   const f = {
     category: category?.slug ?? (sp.get('categoria') || undefined), q, offer: offer || sp.get('oferta') === '1',
-    size: (sp.get('tamanho') ?? '').slice(0, 40) || undefined, min: money('de'), max: money('ate'),
-    brand: preset.brand ?? pick('marca', allBrands), family: preset.family ?? pick('familia', allFamilies), gender: preset.gender ?? pick('genero', Object.values(GENDERS)),
+    size: picks('tamanho', (v) => v && v.length <= 40), min: money('de'), max: money('ate'),
+    brand: preset.brand ? [preset.brand] : picks('marca', (v) => allBrands.includes(v)),
+    family: preset.family ? [preset.family] : picks('familia', (v) => allFamilies.includes(v)),
+    gender: preset.gender ?? pick('genero', Object.values(GENDERS)),
     sort: Object.hasOwn(SORT_NAMES, sp.get('ordem') ?? '') ? sp.get('ordem') : preset.sort ?? (offer ? 'desconto' : 'relevancia'),
   };
   const page = Math.min(1000, Math.max(1, Math.floor(Number(sp.get('pagina'))) || 1));
   const { items, total } = listProducts({ ...f, limit: PAGE, offset: (page - 1) * PAGE });
   const pages = Math.ceil(total / PAGE);
+  // Busca corrigida (erro de digitação): avisa qual palavra a loja procurou.
+  const fixed = q && (() => { const w = searchWords(q).join(' '); return w !== normalize(q).split(/\s+/).filter(Boolean).slice(0, 6).join(' ') ? w : ''; })();
   const title = preset.title ?? category?.name ?? (offer ? 'Ofertas' : q ? `Resultados para "${q}"` : 'Todos os perfumes');
   const sizes = all(`SELECT DISTINCT v.label FROM variants v JOIN products p ON p.id = v.product_id JOIN categories c ON c.id = p.category_id
     WHERE p.active = 1 AND v.stock > 0 AND (? = '' OR c.slug = ?) ORDER BY v.position, v.label LIMIT 40`, f.category ?? '', f.category ?? '').map((r) => r.label);
   const link = (n) => { const u = new URLSearchParams(sp); u.set('pagina', n); return `${url.pathname}?${u}`; };
-  const filtered = f.size || f.min || f.max || (!offer && f.offer) || (!category && f.category) || (!preset.brand && f.brand) || (!preset.family && f.family) || (!preset.gender && f.gender);
+  const filtered = Boolean(f.size.length || f.min || f.max || (!offer && f.offer) || (!category && f.category) || (!preset.brand && f.brand.length) || (!preset.family && f.family.length) || (!preset.gender && f.gender));
   // Filtros escolhidos viram etiquetas com X: cada uma tira só aquele filtro (como na Sephora).
-  const without = (...keys) => { const u = new URLSearchParams(sp); keys.forEach((k) => u.delete(k)); u.delete('pagina'); const t = String(u); return t ? `${url.pathname}?${t}` : url.pathname; };
+  const without = (key, value) => { const u = new URLSearchParams(sp); value === undefined ? u.delete(key) : u.delete(key, value); u.delete('pagina'); const t = String(u); return t ? `${url.pathname}?${t}` : url.pathname; };
   const clearAll = `${url.pathname}${q ? `?q=${encodeURIComponent(q)}` : ''}`;
   const catName = !category && f.category && categories().find((c) => c.slug === f.category)?.name;
   const chips = [
     catName && [catName, without('categoria')],
     !preset.gender && f.gender && [f.gender, without('genero')],
-    !preset.brand && f.brand && [f.brand, without('marca')],
-    !preset.family && f.family && [f.family, without('familia')],
-    f.size && [f.size, without('tamanho')],
+    ...(preset.brand ? [] : f.brand.map((v) => [v, without('marca', v)])),
+    ...(preset.family ? [] : f.family.map((v) => [v, without('familia', v)])),
+    ...f.size.map((v) => [v, without('tamanho', v)]),
     f.min && [`De ${brl(f.min)}`, without('de')],
     f.max && [`Até ${brl(f.max)}`, without('ate')],
     !offer && f.offer && ['Só ofertas', without('oferta')],
   ].filter(Boolean);
   // Cada filtro é uma seção que abre e fecha (como na Sephora), com a quantidade de perfumes de cada opção.
   const count = (extra) => listProducts({ ...f, ...extra, limit: 0 }).total;
-  const section = ([name, key], label, value, options, all = 'Todas') => {
-    const opts = options.map(([v, t]) => [v, t, count({ [key]: v })]).filter(([v, , n]) => n > 0 || v === value);
+  // value em lista (marca, família, tamanho) vira caixas de marcar; senão, escolha única com "Todas".
+  // wide: aberta já de cara no computador (Para quem, Marca e Preço, como nas grandes lojas).
+  const section = ([name, key], label, value, options, all = 'Todas', wide = false) => {
+    const multi = Array.isArray(value);
+    const on = (v) => (multi ? value.includes(v) : v === value);
+    const opts = options.map(([v, t]) => [v, t, count({ [key]: multi ? [v] : v })]).filter(([v, , n]) => n > 0 || on(v));
     if (!opts.length) return '';
-    const chosen = opts.find(([v]) => v === value)?.[1];
-    return html`<details class="fsec" ${value && raw('open')}><summary>${label}${chosen && html`<small>${chosen}</small>`}</summary><div class="opts">
-      <label class="opt"><input type="radio" name="${name}" value="" ${!value && raw('checked')}><span>${all}</span></label>
-      ${opts.map(([v, t, n]) => html`<label class="opt"><input type="radio" name="${name}" value="${v}" ${value === v && raw('checked')}><span>${t}</span><small>${n}</small></label>`)}
+    const chosen = opts.filter(([v]) => on(v)).map(([, t]) => t).join(', ');
+    return html`<details class="fsec" ${chosen && raw('open')} ${wide && raw('data-wide')}><summary>${label}${chosen && html`<small>${chosen}</small>`}</summary><div class="opts">
+      ${!multi && html`<label class="opt"><input type="radio" name="${name}" value="" ${!value && raw('checked')}><span>${all}</span></label>`}
+      ${opts.map(([v, t, n]) => html`<label class="opt"><input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${v}" ${on(v) && raw('checked')}><span>${t}</span><small>${n}</small></label>`)}
     </div></details>`;
   };
   const priceOpen = Boolean(f.min || f.max);
@@ -267,8 +277,9 @@ export function listing({ url, category, offer, preset = {} }) {
     title: page > 1 ? `${title}, página ${page}` : title, path: url.pathname, q, noindex: Boolean(q || filtered), current: category ? `/c/${category.slug}` : offer ? '/ofertas' : url.pathname,
     description: preset.description ?? (category && `${category.name} originais na ${settings().store_name}. Pague com Pix ou cartão e receba em todo o Brasil.`),
     body: html`<div class="wrap list">
-<div class="list-h"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
+<div class="list-h" data-total="${total}"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
 ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
+${fixed && total > 0 && html`<p class="list-intro">Mostrando resultados para "${fixed}".</p>`}
 <div class="list-body">
 <form class="filters" method="get" data-filters>
   ${q && html`<input type="hidden" name="q" value="${q}">`}
@@ -277,15 +288,15 @@ ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
     <summary>Filtros${chips.length > 0 && html` <b class="fcount">${chips.length}</b>`}</summary>
     <div class="fsheet" role="group" aria-label="Filtros">
       <div class="fsheet-h"><strong>Filtros</strong>${filtered && html`<a href="${clearAll}">Limpar tudo</a>`}<button type="button" data-fclose aria-label="Fechar filtros">${icon('close')}</button></div>
-      ${!category && section(['categoria', 'category'], 'Categoria', f.category, categories().filter((c) => c.n > 0).map((c) => [c.slug, c.name]))}
-      ${!preset.gender && section(['genero', 'gender'], 'Para quem', f.gender, Object.values(GENDERS).map((g) => [g, g]), 'Todos')}
-      ${!preset.brand && allBrands.length > 1 && section(['marca', 'brand'], 'Marca', f.brand, allBrands.map((b) => [b, b]))}
+      ${!preset.gender && section(['genero', 'gender'], 'Para quem', f.gender, Object.values(GENDERS).map((g) => [g, g]), 'Todos', true)}
+      ${!preset.brand && allBrands.length > 1 && section(['marca', 'brand'], 'Marca', f.brand, allBrands.map((b) => [b, b]), 'Todas', true)}
+      <details class="fsec" ${priceOpen && raw('open')} data-wide><summary>Preço${priceOpen && html`<small>${[f.min && `de ${brl(f.min)}`, f.max && `até ${brl(f.max)}`].filter(Boolean).join(' ')}</small>`}</summary>
+        <div class="opts price-f"><input name="de" inputmode="decimal" placeholder="De R$" aria-label="Preço mínimo" value="${f.min ? f.min / 100 : ''}"><input name="ate" inputmode="decimal" placeholder="Até R$" aria-label="Preço máximo" value="${f.max ? f.max / 100 : ''}"><button class="btn line">Aplicar</button></div></details>
       ${!preset.family && allFamilies.length > 1 && section(['familia', 'family'], 'Família olfativa', f.family, allFamilies.map((b) => [b, b]))}
       ${sizes.length > 0 && section(['tamanho', 'size'], 'Tamanho', f.size, sizes.map((l) => [l, l]), 'Todos')}
-      <details class="fsec" ${priceOpen && raw('open')}><summary>Preço${priceOpen && html`<small>${[f.min && `de ${brl(f.min)}`, f.max && `até ${brl(f.max)}`].filter(Boolean).join(' ')}</small>`}</summary>
-        <div class="opts price-f"><input name="de" inputmode="decimal" placeholder="De R$" aria-label="Preço mínimo" value="${f.min ? f.min / 100 : ''}"><input name="ate" inputmode="decimal" placeholder="Até R$" aria-label="Preço máximo" value="${f.max ? f.max / 100 : ''}"><button class="btn line">Aplicar</button></div></details>
+      ${!category && section(['categoria', 'category'], 'Categoria', f.category, categories().filter((c) => c.n > 0).map((c) => [c.slug, c.name]))}
       ${!offer && html`<details class="fsec" ${f.offer && raw('open')}><summary>Desconto</summary><div class="opts"><label class="opt"><input type="checkbox" name="oferta" value="1" ${f.offer && raw('checked')}><span>Só ofertas</span><small>${count({ offer: true })}</small></label></div></details>`}
-      <div class="fsheet-f"><button class="btn dark">Ver produtos</button></div>
+      <div class="fsheet-f"><button class="btn dark" data-fsee>Ver ${total} ${total === 1 ? 'produto' : 'produtos'}</button></div>
     </div>
   </details>
 </form>

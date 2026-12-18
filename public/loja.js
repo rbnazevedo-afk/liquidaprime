@@ -126,13 +126,30 @@ if (filters) {
   // No computador ficam sempre à esquerda e cada escolha já filtra.
   const fbox = $('[data-fbox]', filters);
   const phone = matchMedia('(max-width: 900px)');
-  const fit = () => { if (fbox) fbox.open = !phone.matches; };
+  // No computador, Para quem, Marca e Preço já vêm abertos (data-wide); no celular o painel abre fechado.
+  const fit = () => {
+    if (fbox) fbox.open = !phone.matches;
+    if (!phone.matches) $$('.fsec[data-wide]', filters).forEach((d) => { d.open = true; });
+  };
   fit();
   phone.addEventListener('change', fit);
   $('[data-fclose]', filters)?.addEventListener('click', () => { fbox.open = false; });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && phone.matches && fbox?.open) fbox.open = false; });
+  // Celular: o botão do painel diz quantos perfumes vão aparecer ("Ver 14 produtos") a cada escolha.
+  const see = $('[data-fsee]', filters);
+  let asked = 0;
+  const recount = async () => {
+    const n = ++asked;
+    const params = new URLSearchParams([...new FormData(filters)].filter(([, v]) => v !== ''));
+    params.delete('pagina');
+    try {
+      const page = await (await fetch(`${location.pathname}?${params}`)).text();
+      const total = Number(page.match(/data-total="(\d+)"/)?.[1]);
+      if (n === asked && see && Number.isFinite(total)) see.textContent = `Ver ${total} ${total === 1 ? 'produto' : 'produtos'}`;
+    } catch { /* sem internet: o botão continua com o número anterior */ }
+  };
   filters.addEventListener('change', (e) => {
-    if (phone.matches && e.target.closest('.fsheet')) return;
+    if (phone.matches && e.target.closest('.fsheet')) { recount(); return; }
     if (e.target.matches('select, [type=checkbox], [type=radio]')) filters.requestSubmit();
   });
   filters.addEventListener('submit', () => $$('input, select', filters).forEach((i) => { if (!i.value) i.disabled = true; }));

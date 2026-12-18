@@ -190,7 +190,7 @@ test('filtros no celular: botão Filtrar com contador e etiquetas que tiram um f
   assert.match(page, /<b class="fcount">2<\/b>/, 'o botão mostra quantos filtros estão ligados');
   assert.ok(page.includes('href="/ofertas?de=100&amp;ordem=menor" aria-label="Tirar filtro Feminino"'), 'tirar Feminino mantém o resto');
   assert.ok(page.includes('href="/ofertas?genero=Feminino&amp;ordem=menor"'), 'tirar o preço mínimo mantém o resto');
-  assert.match(page, /Ver produtos/);
+  assert.match(page, /data-fsee>Ver \d+ produtos?<\/button>/, "o botão do painel diz quantos perfumes vão aparecer");
   assert.match(page, /<input type="radio" name="genero" value="Feminino" checked><span>Feminino<\/span><small>\d+<\/small>/, 'cada opção mostra quantos perfumes tem');
 });
 
@@ -764,6 +764,46 @@ test('vitrine: busca sem resultado sugere caminhos', async () => {
   assert.match(page, /Não achamos &quot;xyzzz&lt;b&gt;&quot;/, 'busca aparece escapada');
   assert.match(page, /href="\/marcas">Ver as marcas/);
   assert.match(page, /<h2>Mais vendidos<\/h2>[\s\S]*<article class="card/);
+});
+
+test('filtros: marca, família e tamanho aceitam mais de uma escolha', async () => {
+  const shop = await startShop();
+  const total = (page) => Number(page.match(/data-total="(\d+)"/)[1]);
+  const lattafa = total((await shop.call('/busca?q=&marca=Lattafa')).data);
+  const armaf = total((await shop.call('/busca?q=&marca=Armaf')).data);
+  const page = (await shop.call('/busca?q=&marca=Lattafa&marca=Armaf')).data;
+  assert.equal(total(page), lattafa + armaf, 'duas marcas somam os perfumes das duas');
+  assert.match(page, /<input type="checkbox" name="marca" value="Lattafa" checked>/);
+  assert.match(page, /<input type="checkbox" name="marca" value="Armaf" checked>/);
+  assert.ok(page.includes('aria-label="Tirar filtro Lattafa"') && page.includes('href="/busca?q=&amp;marca=Armaf" aria-label="Tirar filtro Lattafa"'), 'etiqueta tira só aquela marca');
+  assert.ok(!page.includes('name="marca" value=""'), 'caixas de marcar não têm opção "Todas"');
+  const fam = (await shop.call('/masculinos?familia=Aqu%C3%A1tico&familia=Amadeirado')).data;
+  assert.match(fam, /name="familia" value="Aquático" checked/);
+  assert.match(fam, /name="familia" value="Amadeirado" checked/);
+  assert.ok(total((await shop.call('/masculinos?tamanho=100+ml&tamanho=200+ml')).data) > 0, 'dois tamanhos');
+});
+
+test('filtros: ordem Para quem, Marca, Preço, Família, Tamanho; os 3 primeiros abertos no computador', async () => {
+  const shop = await startShop();
+  const page = (await shop.call('/busca?q=')).data;
+  const at = (t) => page.indexOf(`<summary>${t}`);
+  const order = ['Para quem', 'Marca', 'Preço', 'Família olfativa', 'Tamanho', 'Categoria', 'Desconto'].map(at);
+  assert.ok(order.every((n) => n > 0), 'todas as seções aparecem');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'na ordem combinada');
+  assert.equal((page.match(/data-wide/g) ?? []).length, 3, 'só Para quem, Marca e Preço abrem sozinhos no computador');
+});
+
+test('vitrine: busca acha o perfume mesmo com erro de digitação', async () => {
+  const shop = await startShop();
+  const names = async (q) => (await shop.call(`/api/sugestoes?q=${encodeURIComponent(q)}`)).data.map((p) => p.name);
+  assert.ok((await names('latafa')).some((n) => n.startsWith('Asad')), 'latafa acha Lattafa');
+  assert.ok((await names('assad')).some((n) => n.startsWith('Asad')), 'letra a mais');
+  assert.ok((await names('armaff club')).some((n) => n.startsWith('Club de Nuit')), 'erro em uma palavra e outra pela metade');
+  const page = (await shop.call('/busca?q=latafa')).data;
+  assert.match(page, /Mostrando resultados para "lattafa"/);
+  assert.match(page, /<article class="card/);
+  assert.equal((await names('xyzzz')).length, 0, 'palavra sem parecida continua sem resultado');
+  assert.doesNotMatch((await shop.call('/busca?q=lattafa')).data, /Mostrando resultados para/, 'busca certa não mostra aviso');
 });
 
 test('vitrine: textos curtos no tom das redes', async () => {

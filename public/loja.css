@@ -83,7 +83,9 @@ h2 { font-size: 2rem; }
 .shelf-h { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1rem; }
 .shelf-h a { font-weight: 600; text-align: right; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.25rem 1.25rem; }
-.card { position: relative; }
+.card { position: relative; display: flex; flex-direction: column; }
+/* Preços alinhados em cada linha da grade: o preço desce para o pé do card, com ou sem "A partir de" e nome em 2 linhas. */
+.card .price { margin-top: auto; padding-top: .25rem; }
 .pic { position: relative; background: var(--mist); border-radius: 4px; }
 .pic img { width: 100%; aspect-ratio: 1; object-fit: contain; mix-blend-mode: multiply; padding: 6%; }
 .off { position: absolute; left: 0; top: .75rem; background: var(--red); color: #fff; font: 800 1.375rem/1 var(--cond); padding: .25rem .5rem; }
@@ -135,6 +137,8 @@ h2 { font-size: 2rem; }
 .opt input { margin: 0; flex: none; }
 .opt small { margin-left: auto; color: var(--soft); font-size: .875rem; }
 .opt:has(:checked) span { font-weight: 700; }
+/* Computador: lista longa (marcas) rola dentro da seção, sem empurrar os outros filtros para longe. */
+@media (min-width: 901px) { .fsec .opts { max-height: 17rem; overflow-y: auto; overscroll-behavior: contain; } }
 .price-f { grid-template-columns: 1fr 1fr; gap: .625rem; }
 .price-f input { width: 100%; min-width: 0; }
 .price-f .btn { grid-column: 1 / -1; min-height: 2.75rem; }

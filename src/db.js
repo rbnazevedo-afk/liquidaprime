@@ -180,22 +180,77 @@ const SORTS = {
   novos: 'stock = 0, p.created DESC, p.id DESC',
   vendidos: 'stock = 0, p.sold DESC, p.featured DESC, p.id',
 };
+// Busca tolerante a erro de digitação: palavra que não aparece em nenhum perfume é trocada pela
+// palavra mais parecida do catálogo ("latafa" vira "lattafa", "armanni" vira "armani").
+// Vale para palavras com 4 letras ou mais: 1 letra de diferença, ou 2 com 7 letras ou mais.
+let vocab = null;
+const vocabulary = () => {
+  // Refeito quando o catálogo muda (produto novo, editado ou desativado) ou a cada minuto.
+  const key = JSON.stringify(get('SELECT COUNT(*) AS n, TOTAL(LENGTH(search)) AS t, MAX(id) AS m FROM products WHERE active = 1'));
+  if (vocab && vocab.key === key && Date.now() - vocab.at < 60_000) return vocab;
+  const texts = all('SELECT search FROM products WHERE active = 1').map((r) => r.search);
+  const freq = new Map();
+  for (const w of texts.join(' ').split(/[^a-z0-9]+/)) if (w.length >= 3) freq.set(w, (freq.get(w) ?? 0) + 1);
+  vocab = { key, at: Date.now(), texts, freq };
+  return vocab;
+};
+// Distância entre palavras (letra a mais, a menos, trocada ou invertida), parando cedo acima do limite.
+function distance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      let d = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, prev2[j - 2] + 1);
+      cur.push(d);
+      best = Math.min(best, d);
+    }
+    if (best > max) return max + 1;
+    prev2 = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+export function searchWords(q) {
+  const words = normalize(q).split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!words.length) return words;
+  const { texts, freq } = vocabulary();
+  return words.map((w) => {
+    const max = w.length >= 7 ? 2 : w.length >= 4 ? 1 : 0;
+    if (!max || texts.some((t) => t.includes(w))) return w;
+    let pick = w, bestD = max + 1, bestN = 0;
+    for (const [t, n] of freq) {
+      // Também compara com o começo da palavra, para quem ainda está digitando ("latafa" em "lattafa").
+      const d = Math.min(distance(w, t, max), t.length > w.length ? distance(w, t.slice(0, w.length + 1), max) : max + 1);
+      if (d <= max && (d < bestD || (d === bestD && n > bestN))) { pick = t; bestD = d; bestN = n; }
+    }
+    return pick;
+  });
+}
+
 export function listProducts({ category, q, offer, size, min, max, brand, family, gender, sort = 'relevancia', ids, exclude, limit = 24, offset = 0 } = {}) {
   const where = ['p.active = 1'];
   const params = [];
   if (category) { where.push('c.slug = ?'); params.push(category); }
-  if (brand) { where.push('p.brand = ?'); params.push(brand); }
-  if (family) { where.push("(',' || REPLACE(p.family, ', ', ',') || ',') LIKE ?"); params.push(`%,${family},%`); }
+  // Marca, família e tamanho aceitam mais de uma escolha (lista): vale o perfume que tiver qualquer uma delas.
+  const many = (v) => [].concat(v ?? []).filter(Boolean).slice(0, 20);
+  const marks = (n) => Array(n).fill('?').join(',');
+  if (many(brand).length) { where.push(`p.brand IN (${marks(many(brand).length)})`); params.push(...many(brand)); }
+  if (many(family).length) {
+    where.push(`(${many(family).map(() => "(',' || REPLACE(p.family, ', ', ',') || ',') LIKE ?").join(' OR ')})`);
+    params.push(...many(family).map((x) => `%,${x},%`));
+  }
   // Unissex aparece tanto em masculinos quanto em femininos.
   if (gender) { where.push("p.gender IN (?, 'Unissex')"); params.push(gender); }
-  for (const word of normalize(q).split(/\s+/).filter(Boolean).slice(0, 6)) {
+  for (const word of searchWords(q)) {
     where.push("p.search LIKE ? ESCAPE '!'");
     params.push(`%${word.replace(/[!%_]/g, '!$&')}%`);
   }
   if (offer) where.push('p.old_price > p.price');
-  if (size) {
-    where.push('EXISTS (SELECT 1 FROM variants v WHERE v.product_id = p.id AND v.label = ? AND v.stock > 0)');
-    params.push(size);
+  if (many(size).length) {
+    where.push(`EXISTS (SELECT 1 FROM variants v WHERE v.product_id = p.id AND v.label IN (${marks(many(size).length)}) AND v.stock > 0)`);
+    params.push(...many(size));
   }
   if (min) { where.push('p.price >= ?'); params.push(min); }
   if (max) { where.push('p.price <= ?'); params.push(max); }
