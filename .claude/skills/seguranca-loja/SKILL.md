@@ -46,9 +46,12 @@ roda no GitHub Actions. Do Claude, leia o resultado pela API do GitHub.
    gh api "repos/$R/actions/runs/<id>/jobs" --jq '.jobs[] | [.id, .name, .conclusion] | @tsv'
    gh api "repos/$R/check-runs/<job_id>/annotations" --jq '.[] | [.annotation_level, .title, .message] | @tsv'
    ```
-   `failure` + anotações `failure` = falha; anotações `warning` = atenção. Se a execução de hoje (evento
-   `schedule`) não existir, diga: o GitHub desliga agendamentos após 60 dias sem commits no repositório;
-   reative em Actions > Verificação de segurança > Enable workflow.
+   `failure` + anotações `failure` = falha; anotações `warning` = atenção. Se não houver execução de hoje
+   (o agendamento do GitHub atrasa ou pula em dias cheios), dispare uma e leia o resultado ~3 min depois:
+   `gh api -X POST repos/$R/actions/workflows/seguranca.yml/dispatches -f ref=main`.
+   Após 60 dias sem commits o GitHub desliga o agendamento: reative em Actions > Verificação de segurança.
+   Execução de `push` que falhou logo após um merge com "fora do ar", 502 ou "(0)": é a Railway publicando
+   a versão nova (a loja fica segundos fora do ar). Confirme com a execução seguinte antes de alarmar.
 2. **Código atual:** `git pull` e `node seguranca/verificar.js` (parte do código, sem `--site`).
 3. **Mudanças das últimas 24 h:** `git log --since="26 hours ago" origin/main --stat`. Para cada uma que toque
    `src/`, `public/*.js`, `Dockerfile` ou `.github/`, aplique `references/revisao-codigo.md`.
