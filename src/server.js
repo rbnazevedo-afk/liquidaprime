@@ -173,7 +173,8 @@ async function handle(req, res) {
 
   if (path === '/saude') { get('SELECT 1 AS ok'); return json(res, { ok: true }); }
   // Se o PagBank já liberou a conta para vender (sem cobrar nada). Usado para acompanhar a homologação.
-  if (path === '/saude/pagbank') return json(res, { pagbank: await pagbankAccess() });
+  // Aberto a todos, diz só "liberado" ou "bloqueado"; o motivo (bloqueado, token inválido...) fica no Resumo do painel.
+  if (path === '/saude/pagbank') return json(res, { pagbank: (await pagbankAccess()) === 'liberado' ? 'liberado' : 'bloqueado' });
   // Um endereço só: www, sem www e o endereço da hospedagem levam ao domínio oficial.
   const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '');
   if (PRODUCTION && host !== BASE_HOST && (req.method === 'GET' || req.method === 'HEAD')) {

@@ -103,7 +103,7 @@ e aqui fica só a referência.
   `ADMIN_2FA_OFF=1` na Railway), registro de acessos (`admin_log`, últimos 500, no Resumo) e "Sair de todos os aparelhos".
 - **QA diário:** pedido com e-mail `qa@liquidaprime.com.br` (`QA_EMAIL` em `orders.js`, coluna `orders.qa`) é do robô:
   some do painel e do resumo, vence em 2 minutos (sem a folga de 10) e devolve o estoque. Se for pago, volta a aparecer.
-- **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck). `GET /saude/pagbank` diz se o PagBank já liberou a conta (`bloqueado`, `liberado`, `sem_token`...), tentando criar um pedido vazio (o PagBank recusa; não cria nem cobra); guardado 10 min.
+- **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck). `GET /saude/pagbank` diz só `liberado` ou `bloqueado` (o motivo, como `bloqueado` ou `token_invalido`, fica no Resumo do painel, com login), tentando criar um pedido vazio (o PagBank recusa; não cria nem cobra); guardado 10 min.
 - **E-mail (desde 17/12/2026):** Brevo (`BREVO_API_KEY`, remetente `EMAIL_FROM`), sai quando o pedido vira pago e quando é marcado como enviado. Falha vira alerta no painel. WhatsApp não é automático (API paga): só botão wa.me com o número do pedido.
 - Limites atuais (sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.
 

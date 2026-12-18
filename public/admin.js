@@ -101,6 +101,7 @@ async function overview(main) {
   <small class="hint">Um arquivo .zip com produtos, pedidos, clientes, cupons, configurações e fotos. Baixe uma vez por semana e guarde no computador, em lugar seguro.</small></p>
   <button class="btn main" data-backup>Baixar cópia de segurança</button></section>
   <section class="backup"><h2>Homologação PagBank</h2>
+  <p><b>Situação no PagBank:</b> ${esc({ liberado: 'conta liberada para vender', bloqueado: 'aguardando a liberação (homologação) do PagBank', token_invalido: 'o PagBank recusou o token: gere outro e troque na Railway', sem_token: 'falta PAGBANK_TOKEN na Railway', sem_resposta: 'o PagBank não respondeu agora; tente mais tarde' }[r.pagbank_access] ?? r.pagbank_access)}.</p>
   <p>${r.homolog_ready ? 'Faz um Pix e um cartão de teste no ambiente de testes do PagBank e baixa o arquivo para anexar no formulário de homologação. Nada é cobrado.' : 'Para liberar o botão, coloque o token de testes do PagBank (portaldev.pagbank.com.br, aba Tokens) na variável PAGBANK_SANDBOX_TOKEN da Railway.'}</p>
   ${r.homolog_ready ? '<button class="btn" data-homolog>Gerar arquivo para homologação</button>' : ''}</section>`;
   main.addEventListener('click', guard(async (e) => {
