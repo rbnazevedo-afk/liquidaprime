@@ -80,3 +80,17 @@ Achados extras na leitura do código (17/12, ainda não conferidos no site no ar
 
 Ficaram para a rodada 2: filtros (problema 5: múltipla escolha, ordem, abertos no computador,
 "Ver X produtos"), busca tolerante a erro de digitação (B3) e alinhamento de preços na grade (C3).
+
+**Rodada 2 (18/12/2026), aprovada pelo Ruben (as 5 propostas):**
+1. Busca tolerante a erro de digitação (B3): palavra que não existe no catálogo vira a mais parecida
+   (`searchWords()` em `src/db.js`, 1 letra de diferença, 2 com 7+ letras); aviso "Mostrando resultados para".
+2. Marca, família e tamanho com múltipla escolha (F2): `?marca=A&marca=B`, uma etiqueta por escolha.
+   Categoria e "Para quem" seguem com escolha única.
+3. Ordem dos filtros (F1): Para quem, Marca, Preço, Família, Tamanho, Categoria, Desconto. No computador
+   as 3 primeiras abrem sozinhas (`data-wide`), listas longas rolam dentro da seção (F5).
+4. Painel do celular com "Ver X produtos", recontando a cada escolha (F6).
+5. Preço no pé do card: preços alinhados em cada linha da grade (C3).
+
+Ideias para a rodada 3 (de outra conversa, não propostas ainda): tablet (600–900 px) com 3 cards por
+linha; página do produto com foto e compra lado a lado no tablet; foto do produto acompanhando a
+rolagem no computador.
