@@ -329,17 +329,42 @@ if (checkout) {
     } catch (e) { fail(e.message); }
     btn.textContent = payMethod() === 'pix' ? 'Pagar com Pix' : 'Pagar com cartão';
   };
+  // Endereço pelo CEP: rua, bairro e cidade aparecem prontos numa linha para conferir, com "Alterar".
+  // Se o CEP não for achado (ou o ViaCEP não responder), as caixas abrem para digitar.
+  const addr = $('[data-addr]', form);
+  const addrFields = $('[data-addr-fields]', form);
+  const showAddr = (text) => {
+    addr.hidden = !text;
+    if (text) $('[data-addr-text]', addr).textContent = text;
+    addrFields.hidden = Boolean(text);
+  };
+  $('[data-addr-edit]', form).addEventListener('click', () => { showAddr(''); field('street').focus(); });
+  const compl = $('[data-compl-add]', form);
+  const complLabel = field('complement').closest('label');
+  complLabel.hidden = true;
+  $('[data-compl]', form).addEventListener('click', () => { compl.hidden = true; complLabel.hidden = false; field('complement').focus(); });
+  let looked = '';
   const lookup = async () => {
     const cep = digits(field('cep').value);
-    if (cep.length !== 8) return;
+    if (cep.length !== 8) { looked = ''; addr.hidden = true; return; }
+    if (cep === looked) return;
+    looked = cep;
     store.set('cep', field('cep').value);
     refresh();
     try {
       const a = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`, { referrerPolicy: 'no-referrer' })).json();
-      if (a.erro) return;
-      for (const [k, v] of [['street', a.logradouro], ['district', a.bairro], ['city', a.localidade]]) if (v) field(k).value = v;
-      if (a.logradouro && document.activeElement === field('cep')) field('number').focus();
-    } catch { /* sem o ViaCEP, a pessoa digita o endereço */ }
+      if (cep !== digits(field('cep').value)) return;
+      if (a.erro) throw new Error('CEP não achado');
+      for (const [k, v] of [['street', a.logradouro], ['district', a.bairro], ['city', a.localidade]]) field(k).value = v || '';
+      // CEP de cidade pequena vem sem rua: aí a pessoa digita rua e bairro.
+      if (a.logradouro && a.bairro) showAddr(`${a.logradouro}, ${a.bairro}, ${a.localidade}/${a.uf}`);
+      else showAddr('');
+      if (document.activeElement === field('cep')) field(a.logradouro ? 'number' : 'street').focus();
+    } catch {
+      // Sem endereço do CEP: caixas vazias para digitar (não deixa a rua de outro CEP).
+      if (cep === digits(field('cep').value)) for (const k of ['street', 'district', 'city']) field(k).value = '';
+      showAddr('');
+    }
   };
   field('cep').value = store.get('cep', '');
   field('cep').addEventListener('input', lookup);
@@ -354,6 +379,7 @@ if (checkout) {
     waHide(checkout);
     const bad = $$('input', form).filter((i) => !i.checkValidity());
     bad.forEach((i) => i.setAttribute('aria-invalid', 'true'));
+    if (bad.some((i) => addrFields.contains(i))) showAddr('');
     if (bad.length) { fail('Preencha os campos marcados em vermelho.'); bad[0].focus(); return; }
     if (!quote?.shipping) { fail('Confira o CEP: não conseguimos calcular o frete.'); field('cep').focus(); return; }
     btn.disabled = true;

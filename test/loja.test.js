@@ -806,6 +806,18 @@ test('vitrine: busca acha o perfume mesmo com erro de digitação', async () => 
   assert.doesNotMatch((await shop.call('/busca?q=lattafa')).data, /Mostrando resultados para/, 'busca certa não mostra aviso');
 });
 
+test('checkout: CEP primeiro, endereço para conferir e complemento atrás de link', async () => {
+  const shop = await startShop();
+  const page = (await shop.call('/checkout')).data;
+  const at = (n) => page.indexOf(`name="${n}"`);
+  assert.ok(at('cep') < at('street') && at('street') < at('number'), 'CEP antes do endereço, número depois');
+  assert.match(page, /<div class="fields addr w2" data-addr-fields hidden>/, 'rua, bairro e cidade só abrem se o CEP não preencher');
+  assert.match(page, /data-compl>\+ Adicionar complemento<\/button>/);
+  assert.match(page, /Celular com DDD <small>para avisos da entrega<\/small>/);
+  assert.match(page, /CPF <small>exigido para o pagamento<\/small>/);
+  for (const n of ['name', 'email', 'phone', 'cpf', 'cep', 'street', 'number', 'complement', 'district', 'city']) assert.ok(at(n) > 0, `campo ${n} continua no formulário`);
+});
+
 test('vitrine: textos curtos no tom das redes', async () => {
   const shop = await startShop();
   const home = (await shop.call('/')).data;
