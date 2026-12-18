@@ -104,7 +104,7 @@ try {
       const sizes = [...document.querySelectorAll('form[data-buy] input[name=v]')];
       return {
         name: document.querySelector('h1')?.textContent.trim() ?? '',
-        brand: document.querySelector('.brand, [itemprop=brand]')?.textContent.trim() ?? '',
+        brand: (document.querySelector('.brand a') ?? document.querySelector('.brand, [itemprop=brand]'))?.textContent.split(' · ')[0].trim() ?? '',
         price: document.querySelector('main .price.xl strong, main .price strong')?.textContent ?? '',
         desc: (document.querySelector('.desc, [itemprop=description], .about, main')?.innerText ?? '').length,
         img: document.querySelector('main img')?.getAttribute('src') ?? '',
@@ -161,7 +161,8 @@ try {
   });
   await check('Busca sem resultado mostra aviso', async () => {
     await listed('/busca?q=zzzqwerty');
-    must(await page.getByText('Nenhum produto encontrado').count(), 'não apareceu "Nenhum produto encontrado"');
+    // Desde 18/12 a busca vazia diz 'Não achamos "<busca>"' e mostra os mais vendidos abaixo.
+    must(await page.locator('.empty h2').count(), 'não apareceu o aviso de busca sem resultado');
   });
   const brand = products.find((x) => x.inStock)?.brand;
   await check(`Filtro de marca (${brand}) mostra só essa marca`, async () => {
