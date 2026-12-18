@@ -783,6 +783,16 @@ test('filtros: marca, família e tamanho aceitam mais de uma escolha', async () 
   assert.ok(total((await shop.call('/masculinos?tamanho=100+ml&tamanho=200+ml')).data) > 0, 'dois tamanhos');
 });
 
+test('filtros: ordem Para quem, Marca, Preço, Família, Tamanho; os 3 primeiros abertos no computador', async () => {
+  const shop = await startShop();
+  const page = (await shop.call('/busca?q=')).data;
+  const at = (t) => page.indexOf(`<summary>${t}`);
+  const order = ['Para quem', 'Marca', 'Preço', 'Família olfativa', 'Tamanho', 'Categoria', 'Desconto'].map(at);
+  assert.ok(order.every((n) => n > 0), 'todas as seções aparecem');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'na ordem combinada');
+  assert.equal((page.match(/data-wide/g) ?? []).length, 3, 'só Para quem, Marca e Preço abrem sozinhos no computador');
+});
+
 test('vitrine: busca acha o perfume mesmo com erro de digitação', async () => {
   const shop = await startShop();
   const names = async (q) => (await shop.call(`/api/sugestoes?q=${encodeURIComponent(q)}`)).data.map((p) => p.name);

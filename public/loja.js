@@ -126,7 +126,11 @@ if (filters) {
   // No computador ficam sempre à esquerda e cada escolha já filtra.
   const fbox = $('[data-fbox]', filters);
   const phone = matchMedia('(max-width: 900px)');
-  const fit = () => { if (fbox) fbox.open = !phone.matches; };
+  // No computador, Para quem, Marca e Preço já vêm abertos (data-wide); no celular o painel abre fechado.
+  const fit = () => {
+    if (fbox) fbox.open = !phone.matches;
+    if (!phone.matches) $$('.fsec[data-wide]', filters).forEach((d) => { d.open = true; });
+  };
   fit();
   phone.addEventListener('change', fit);
   $('[data-fclose]', filters)?.addEventListener('click', () => { fbox.open = false; });

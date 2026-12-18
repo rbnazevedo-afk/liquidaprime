@@ -135,6 +135,8 @@ h2 { font-size: 2rem; }
 .opt input { margin: 0; flex: none; }
 .opt small { margin-left: auto; color: var(--soft); font-size: .875rem; }
 .opt:has(:checked) span { font-weight: 700; }
+/* Computador: lista longa (marcas) rola dentro da seção, sem empurrar os outros filtros para longe. */
+@media (min-width: 901px) { .fsec .opts { max-height: 17rem; overflow-y: auto; overscroll-behavior: contain; } }
 .price-f { grid-template-columns: 1fr 1fr; gap: .625rem; }
 .price-f input { width: 100%; min-width: 0; }
 .price-f .btn { grid-column: 1 / -1; min-height: 2.75rem; }
