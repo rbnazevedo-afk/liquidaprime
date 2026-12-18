@@ -779,6 +779,15 @@ test('busca sem resultado: sem contagem, filtros e ordenação sobre a lista vaz
   assert.ok((await shop.call('/busca?q=lattafa')).data.includes('data-filters'));
 });
 
+test('home: as 4 fotos da primeira prateleira carregam já (aparecem na 1ª tela do computador)', async () => {
+  const shop = await startShop();
+  const home = (await shop.call('/')).data;
+  const first = home.match(/<div class="grid">[\s\S]*?<\/div>\s*<\/section>/)[0];
+  const imgs = first.match(/<div class="pic"><img [^>]*>/g);
+  assert.equal(imgs.length, 4);
+  assert.ok(imgs.every((i) => !i.includes('loading="lazy"')));
+});
+
 test('vitrine: home com no máximo 4 prateleiras e sem perfume repetido', async () => {
   const shop = await startShop();
   const home = (await shop.call('/')).data;

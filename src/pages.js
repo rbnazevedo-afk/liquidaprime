@@ -185,7 +185,7 @@ export function home() {
   ${cats.length > 0 && html`<ul class="chips quick" aria-label="Categorias">${cats.map((c) => html`<li><a href="/c/${c.slug}">${SHORT_CAT[c.slug] ?? c.name}</a></li>`)}<li><a href="/familias">Famílias olfativas</a></li></ul>`}
 </div></section>
 ${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
-${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 2 : 0)}</section>
+${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 4 : 0)}</section>
 ${i === 0 && html`<section class="wrap facts"><ul>
   <li>${icon('seal')}<span><b>100% originais</b></span></li>
   <li>${icon('trophy')}<span><b>Desde 2015</b>, com CNPJ ativo</span></li>
