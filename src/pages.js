@@ -36,8 +36,8 @@ export const waLink = (message) => `https://wa.me/${settings().whatsapp}?text=${
 function socialButtons(cls = '') {
   const s = settings();
   return html`<ul class="social ${cls}">
-    ${s.whatsapp && html`<li><a href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">${icon('whatsapp')}<span>WhatsApp</span></a></li>`}
-    ${NETWORKS.filter(([k]) => s[k]).map(([k, label]) => html`<li><a href="${s[k]}" target="_blank" rel="noopener">${icon(k)}<span>${label}</span></a></li>`)}
+    ${s.whatsapp && html`<li><a class="s-whatsapp" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">${icon('whatsapp')}<span>WhatsApp</span></a></li>`}
+    ${NETWORKS.filter(([k]) => s[k]).map(([k, label]) => html`<li><a class="s-${k}" href="${s[k]}" target="_blank" rel="noopener">${icon(k)}<span>${label}</span></a></li>`)}
   </ul>`;
 }
 
@@ -494,7 +494,7 @@ export function infoPage(slug) {
   const seller = html`${s.legal_name || s.store_name}${s.cnpj && `, CNPJ ${s.cnpj}`}`;
   const names = { sp: 'São Paulo', sudeste: 'Rio de Janeiro, Minas Gerais e Espírito Santo', sul: 'Sul', centro: 'Centro-Oeste', nordeste: 'Nordeste', norte: 'Norte' };
   const P = {
-    'sobre': ['Quem somos', html`<p>${s.about}</p><p>Fale com a gente por ${contact}.</p>${socialButtons('dark')}`],
+    'sobre': ['Quem somos', html`<p>${s.about}</p><p>Fale com a gente por ${contact}.</p><h2>Siga a ${s.store_name}</h2>${socialButtons('dark')}`],
     'trocas-e-devolucoes': ['Trocas e devoluções', html`<h2>Desistência em 7 dias</h2><p>Você pode desistir da compra em até 7 dias corridos, contados do dia em que recebe o pedido, sem precisar explicar o motivo. É um direito garantido pelo artigo 49 do Código de Defesa do Consumidor. A loja paga o frete de volta e devolve tudo o que você pagou, inclusive o frete de entrega.</p>
       <h2>Como o produto deve voltar</h2><p>Perfume é um produto de uso pessoal. Por isso, pedimos que ele volte como chegou: sem uso, na caixa original e, nos frascos lacrados, com o plástico de fábrica. Ao receber, confira o lacre antes de abrir. Se ele chegar rompido, não abra e fale com a gente.</p>
       <h2>Chegou quebrado, vazando ou diferente do pedido</h2><p>Avise o quanto antes, de preferência com fotos. Você escolhe entre receber outro igual, trocar por outro produto ou receber o dinheiro de volta, sem custo de frete.</p>
