@@ -894,7 +894,9 @@ test('vitrine: textos curtos no tom das redes', async () => {
   const shop = await startShop();
   const home = (await shop.call('/')).data;
   assert.match(home, /100% originais · Desde 2015 · Envio para todo o Brasil/);
-  assert.match(home, /<b>Desde 2015<\/b>, com CNPJ ativo/);
+  assert.match(home, /<b>Satisfação garantida<\/b> desde 2015/);
+  // Selos de confiança logo abaixo do título, antes da primeira prateleira de produtos.
+  assert.ok(home.indexOf('class="wrap facts"') < home.indexOf('class="wrap shelf"'));
   assert.match((await shop.call('/carrinho')).data, /Compre pelo WhatsApp/);
   assert.match((await shop.call('/sobre')).data, /Desde 2015 vendendo só perfumes originais/);
 });
