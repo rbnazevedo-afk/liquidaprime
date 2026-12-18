@@ -8,7 +8,8 @@ brigarem, vale o texto curto.
 
 Lido em 17/12/2026 no Instagram [@liquidaprime.outlet](https://www.instagram.com/liquidaprime.outlet/)
 (perfil, bio e as 12 postagens mais recentes), pelo Chrome do Ruben. O TikTok (@liquidaprimeoficial)
-não carregou e não foi lido. Facebook, YouTube e X não foram abertos.
+não carregou e não foi lido. Facebook e YouTube foram lidos em 18/12: links, resumo de cada rede e
+argumentos de venda estão em `redes-sociais.md`.
 
 O que se repete nas redes:
 - **Três pilares:** originalidade ("100% original", "produtos legítimos, com procedência garantida"),
