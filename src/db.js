@@ -233,8 +233,14 @@ export function listProducts({ category, q, offer, size, min, max, brand, family
   const where = ['p.active = 1'];
   const params = [];
   if (category) { where.push('c.slug = ?'); params.push(category); }
-  if (brand) { where.push('p.brand = ?'); params.push(brand); }
-  if (family) { where.push("(',' || REPLACE(p.family, ', ', ',') || ',') LIKE ?"); params.push(`%,${family},%`); }
+  // Marca, família e tamanho aceitam mais de uma escolha (lista): vale o perfume que tiver qualquer uma delas.
+  const many = (v) => [].concat(v ?? []).filter(Boolean).slice(0, 20);
+  const marks = (n) => Array(n).fill('?').join(',');
+  if (many(brand).length) { where.push(`p.brand IN (${marks(many(brand).length)})`); params.push(...many(brand)); }
+  if (many(family).length) {
+    where.push(`(${many(family).map(() => "(',' || REPLACE(p.family, ', ', ',') || ',') LIKE ?").join(' OR ')})`);
+    params.push(...many(family).map((x) => `%,${x},%`));
+  }
   // Unissex aparece tanto em masculinos quanto em femininos.
   if (gender) { where.push("p.gender IN (?, 'Unissex')"); params.push(gender); }
   for (const word of searchWords(q)) {
@@ -242,9 +248,9 @@ export function listProducts({ category, q, offer, size, min, max, brand, family
     params.push(`%${word.replace(/[!%_]/g, '!$&')}%`);
   }
   if (offer) where.push('p.old_price > p.price');
-  if (size) {
-    where.push('EXISTS (SELECT 1 FROM variants v WHERE v.product_id = p.id AND v.label = ? AND v.stock > 0)');
-    params.push(size);
+  if (many(size).length) {
+    where.push(`EXISTS (SELECT 1 FROM variants v WHERE v.product_id = p.id AND v.label IN (${marks(many(size).length)}) AND v.stock > 0)`);
+    params.push(...many(size));
   }
   if (min) { where.push('p.price >= ?'); params.push(min); }
   if (max) { where.push('p.price <= ?'); params.push(max); }

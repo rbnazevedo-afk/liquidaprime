@@ -766,6 +766,23 @@ test('vitrine: busca sem resultado sugere caminhos', async () => {
   assert.match(page, /<h2>Mais vendidos<\/h2>[\s\S]*<article class="card/);
 });
 
+test('filtros: marca, família e tamanho aceitam mais de uma escolha', async () => {
+  const shop = await startShop();
+  const total = (page) => Number(page.match(/<div class="list-h"><h1>[^<]*<\/h1><p>(\d+) produtos?<\/p>/)[1]);
+  const lattafa = total((await shop.call('/busca?q=&marca=Lattafa')).data);
+  const armaf = total((await shop.call('/busca?q=&marca=Armaf')).data);
+  const page = (await shop.call('/busca?q=&marca=Lattafa&marca=Armaf')).data;
+  assert.equal(total(page), lattafa + armaf, 'duas marcas somam os perfumes das duas');
+  assert.match(page, /<input type="checkbox" name="marca" value="Lattafa" checked>/);
+  assert.match(page, /<input type="checkbox" name="marca" value="Armaf" checked>/);
+  assert.ok(page.includes('aria-label="Tirar filtro Lattafa"') && page.includes('href="/busca?q=&amp;marca=Armaf" aria-label="Tirar filtro Lattafa"'), 'etiqueta tira só aquela marca');
+  assert.ok(!page.includes('name="marca" value=""'), 'caixas de marcar não têm opção "Todas"');
+  const fam = (await shop.call('/masculinos?familia=Aqu%C3%A1tico&familia=Amadeirado')).data;
+  assert.match(fam, /name="familia" value="Aquático" checked/);
+  assert.match(fam, /name="familia" value="Amadeirado" checked/);
+  assert.ok(total((await shop.call('/masculinos?tamanho=100+ml&tamanho=200+ml')).data) > 0, 'dois tamanhos');
+});
+
 test('vitrine: busca acha o perfume mesmo com erro de digitação', async () => {
   const shop = await startShop();
   const names = async (q) => (await shop.call(`/api/sugestoes?q=${encodeURIComponent(q)}`)).data.map((p) => p.name);
