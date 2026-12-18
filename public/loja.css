@@ -378,6 +378,27 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .fchips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; margin-bottom: 1.25rem; }
   .fchips li { flex: none; }
 }
+/* Tablet (600 a 900 px): 3 perfumes por linha em vez de 2 enormes. */
+@media (min-width: 600px) and (max-width: 900px) {
+  .grid, .list-body .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Página do produto no tablet (600 a 900 px): foto e compra lado a lado, como no computador. */
+@media (min-width: 600px) and (max-width: 900px) {
+  .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
+  .price.xl strong { font-size: 2.75rem; }
+  .buy-btns { grid-template-columns: 1fr; }
+  .stock-note:empty { min-height: 0; margin: 0 0 .5rem; }
+}
+/* Computador: a foto se ajusta à altura da tela, para o botão de compra aparecer sem rolar. */
+@media (min-width: 901px) {
+  .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .big img { max-height: min(36rem, calc(100vh - 17rem)); }
+  .buy .price.xl { margin-top: .5rem; }
+  .buy .sizes { margin-top: 1rem; }
+  .buy .facts-mini { margin-top: .75rem; }
+  .stock-note:empty { min-height: 0; margin: 0 0 .5rem; }
+  .buy .buy-btns { margin-top: .75rem; }
+}
 /* Tela estreita: o menu rola para o lado e o fim some aos poucos, para mostrar que há mais. */
 @media (max-width: 380px) {
   .cats .wrap { width: 100%; padding-inline: 1rem 2.5rem; mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
