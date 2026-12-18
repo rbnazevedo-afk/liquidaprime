@@ -468,10 +468,13 @@ test('modo de teste: compra, envio, entrega e avaliação', async () => {
   assert.ok((await demo.call(url)).data.includes('BR123'));
   await demo.call(`/api/admin/pedidos/${o.id}/entregar`, 'POST', {});
   assert.equal((await demo.call(`/api/pedido/${token}/avaliar`, 'POST', { product_id: p.id, rating: 5, text: 'Muito bom' })).status, 200);
-  assert.ok(!(await demo.call(`/p/${p.slug}`)).data.includes('Muito bom'));
+  const before = (await demo.call(`/p/${p.slug}`)).data;
+  assert.ok(!before.includes('Muito bom'));
+  assert.ok(!before.includes('id="avaliacoes"') && !before.includes('Ainda sem avaliações'), 'sem avaliação aprovada, a seção não aparece');
   const rev = (await demo.call('/api/admin/avaliacoes')).data[0];
   await demo.call(`/api/admin/avaliacoes/${rev.id}`, 'PATCH', { approved: true });
-  assert.ok((await demo.call(`/p/${p.slug}`)).data.includes('Muito bom'));
+  const after = (await demo.call(`/p/${p.slug}`)).data;
+  assert.ok(after.includes('Muito bom') && after.includes('<h2>Avaliações</h2>'));
 });
 
 test('manutenção de preços: individual, em lote e regras', async () => {
