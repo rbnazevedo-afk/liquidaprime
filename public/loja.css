@@ -395,7 +395,6 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .big img { max-height: min(36rem, calc(100vh - 17rem)); }
   .buy .price.xl { margin-top: .5rem; }
   .buy .sizes { margin-top: 1rem; }
-  .buy .facts-mini { margin-top: .75rem; }
   .stock-note:empty { min-height: 0; margin: 0 0 .5rem; }
   .buy .buy-btns { margin-top: .75rem; }
 }
@@ -429,8 +428,7 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
 .index a:hover { border-color: #000; }
 .index b { font: 800 1.5rem/1.1 var(--cond); }
 .index span, .index small { color: var(--soft); }
-.facts-mini { margin-top: 1rem; display: grid; gap: .125rem; }
-.facts-mini span { color: var(--soft); }
+.buy .brand a { color: inherit; }
 .fam-list { display: grid; gap: .5rem; margin-top: 1rem; }
 .fam { display: grid; gap: .125rem; padding: .75rem 1rem; background: var(--mist); border-radius: 4px; text-decoration: none; }
 .fam span { color: var(--soft); font-size: .9375rem; }

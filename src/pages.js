@@ -113,8 +113,8 @@ const footer = (cats) => html`<footer class="foot"><div class="wrap">
 export function installmentText(price) {
   const s = settings();
   const n = Math.min(s.installments_free, Math.floor(price / 500));
-  if (n > 1) return `${n}x de ${brl(Math.ceil(price / n))} sem juros`;
-  return s.installments_max > 1 ? `ou em até ${s.installments_max}x no cartão` : '';
+  // Só parcela sem juros com valor; nunca "até 12x" sem valor (pedido do Ruben, rodada 4 de UX).
+  return n > 1 ? `${n}x de ${brl(Math.ceil(price / n))} sem juros` : '';
 }
 const pixPrice = (price) => Math.round(price * (1 - settings().pix_discount / 100));
 // Tamanhos do card: "100 ml" ou "50, 100 e 200 ml" (pedido do Ruben: o card mostra o ml).
@@ -135,7 +135,7 @@ function cardTerms(price) {
 }
 // Preço da página do produto; troca sozinho quando o cliente escolhe outro tamanho.
 const priceBlock = (price, old, s, from = false) => html`<p class="price xl">${from && html`<small>A partir de</small>`}${old > price && html`<s>${brl(old)}</s>`}<strong>${brl(price)}</strong>${old > price && html` <span class="off-inline">-${Math.round((1 - price / old) * 100)}%</span>`}</p>
-    <p class="terms">${s.pix_discount > 0 && html`<b>${brl(pixPrice(price))} no Pix (${s.pix_discount}% de desconto)</b><br>`}${installmentText(price)}</p>`;
+    <p class="terms">${s.pix_discount > 0 && html`<b>${brl(pixPrice(price))} no Pix (${s.pix_discount}% de desconto)</b>`}${s.pix_discount > 0 && installmentText(price) && html`<br>`}${installmentText(price)}</p>`;
 
 const stars = (r, n) => html`<span class="stars" aria-label="Nota ${r.toFixed(1).replace('.', ',')} de 5, ${n} ${n === 1 ? 'avaliação' : 'avaliações'}"><i aria-hidden="true">${'★'.repeat(Math.round(r))}${'☆'.repeat(5 - Math.round(r))}</i> (${n})</span>`;
 
@@ -185,7 +185,7 @@ export function home() {
   ${cats.length > 0 && html`<ul class="chips quick" aria-label="Categorias">${cats.map((c) => html`<li><a href="/c/${c.slug}">${SHORT_CAT[c.slug] ?? c.name}</a></li>`)}<li><a href="/familias">Famílias olfativas</a></li></ul>`}
 </div></section>
 ${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
-${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 2 : 0)}</section>
+${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 4 : 0)}</section>
 ${i === 0 && html`<section class="wrap facts"><ul>
   <li>${icon('seal')}<span><b>100% originais</b></span></li>
   <li>${icon('trophy')}<span><b>Desde 2015</b>, com CNPJ ativo</span></li>
@@ -243,6 +243,8 @@ export function listing({ url, category, offer, preset = {} }) {
     WHERE p.active = 1 AND v.stock > 0 AND (? = '' OR c.slug = ?) ORDER BY v.position, v.label LIMIT 40`, f.category ?? '', f.category ?? '').map((r) => r.label);
   const link = (n) => { const u = new URLSearchParams(sp); u.set('pagina', n); return `${url.pathname}?${u}`; };
   const filtered = Boolean(f.size.length || f.min || f.max || (!offer && f.offer) || (!category && f.category) || (!preset.brand && f.brand.length) || (!preset.family && f.family.length) || (!preset.gender && f.gender));
+  // Nada encontrado e nenhum filtro escolhido: sem contagem, filtros e ordenação sobre a lista vazia.
+  const bare = total === 0 && !filtered;
   // Filtros escolhidos viram etiquetas com X: cada uma tira só aquele filtro (como na Sephora).
   const without = (key, value) => { const u = new URLSearchParams(sp); value === undefined ? u.delete(key) : u.delete(key, value); u.delete('pagina'); const t = String(u); return t ? `${url.pathname}?${t}` : url.pathname; };
   const clearAll = `${url.pathname}${q ? `?q=${encodeURIComponent(q)}` : ''}`;
@@ -277,11 +279,11 @@ export function listing({ url, category, offer, preset = {} }) {
     title: page > 1 ? `${title}, página ${page}` : title, path: url.pathname, q, noindex: Boolean(q || filtered), current: category ? `/c/${category.slug}` : offer ? '/ofertas' : url.pathname,
     description: preset.description ?? (category && `${category.name} originais na ${settings().store_name}. Pague com Pix ou cartão e receba em todo o Brasil.`),
     body: html`<div class="wrap list">
-<div class="list-h" data-total="${total}"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
+<div class="list-h" data-total="${total}"><h1>${title}</h1>${!bare && html`<p>${total} ${total === 1 ? 'produto' : 'produtos'}</p>`}</div>
 ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
 ${fixed && total > 0 && html`<p class="list-intro">Mostrando resultados para "${fixed}".</p>`}
-<div class="list-body">
-<form class="filters" method="get" data-filters>
+<div class="${bare ? 'list-solo' : 'list-body'}">
+${!bare && html`<form class="filters" method="get" data-filters>
   ${q && html`<input type="hidden" name="q" value="${q}">`}
   <label class="sort"><span>Ordenar por</span><select name="ordem">${Object.entries(SORT_NAMES).map(([k, v]) => html`<option value="${k}" ${f.sort === k && raw('selected')}>${v}</option>`)}</select></label>
   <details class="fbox" data-fbox>
@@ -299,7 +301,7 @@ ${fixed && total > 0 && html`<p class="list-intro">Mostrando resultados para "${
       <div class="fsheet-f"><button class="btn dark" data-fsee>Ver ${total} ${total === 1 ? 'produto' : 'produtos'}</button></div>
     </div>
   </details>
-</form>
+</form>`}
 <div class="list-main">
 ${chips.length > 0 && html`<ul class="fchips" aria-label="Filtros escolhidos">${chips.map(([t, href]) => html`<li><a href="${href}" aria-label="Tirar filtro ${t}">${t} ${icon('close')}</a></li>`)}<li><a class="clear" href="${clearAll}">Limpar tudo</a></li></ul>`}
 ${items.length ? grid(items, 4) : html`<div class="empty"><h2>${q ? `Não achamos "${q}"` : 'Nenhum perfume encontrado'}</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : q ? 'Confira a escrita ou fale no WhatsApp.' : 'Veja as marcas ou fale no WhatsApp.'}</p>
@@ -358,7 +360,8 @@ export function productPage(p) {
   const path = `/p/${p.slug}`;
   const only = vs.length === 1;
   const firstFree = vs.find((v) => v.stock > 0)?.id;
-  const facts = [p.gender && ['Para quem:', p.gender], p.families.length && ['Família:', p.families.join(', ')], p.brand && ['Marca:', html`<a href="/marca/${slugify(p.brand)}">${p.brand}</a>`]].filter(Boolean);
+  // Uma linha acima do nome: marca (link) e para quem. A família aparece em "Como é o cheiro".
+  const kicker = [p.brand && html`<a href="/marca/${slugify(p.brand)}">${p.brand}</a>`, p.gender].filter(Boolean);
   return layout({
     title: p.name, description: `${p.name}${p.brand ? ` ${p.brand}` : ''} por ${brl(p.price)}. ${p.description}`, path, image: p.images[0], current: `/c/${p.category_slug}`, noindex: !p.active,
     jsonld: BASE_URL ? [{
@@ -373,10 +376,9 @@ export function productPage(p) {
   <div class="gallery"><div class="pic big"><img id="foto" src="${p.images[0] ?? '/icone.svg'}" alt="${p.name}" width="800" height="800">${p.off > 0 && html`<span class="off">-${p.off}%</span>`}</div>
     ${p.images.length > 1 && html`<div class="thumbs">${p.images.map((src, i) => html`<button data-thumb="${src}" aria-label="Ver foto ${i + 1}" ${i === 0 && raw('aria-current="true"')}><img src="${src}" alt="" width="80" height="80"></button>`)}</div>`}</div>
   <div class="buy">
-    ${p.brand && html`<p class="brand">${p.brand}</p>`}<h1>${p.name}</h1>
+    ${kicker.length > 0 && html`<p class="brand">${kicker.map((k, i) => (i ? html` · ${k}` : k))}</p>`}<h1>${p.name}</h1>
     ${p.rating_count > 0 && html`<a class="to-reviews" href="#avaliacoes">${stars(p.rating, p.rating_count)}</a>`}
     <div data-price-box>${priceBlock(p.price, p.old_price, s, p.price_max > p.price)}</div>
-    ${facts.length > 0 && html`<ul class="facts-mini">${facts.map(([k, v]) => html`<li><span>${k}</span> ${v}</li>`)}</ul>`}
     ${p.stock ? html`<form data-buy>
       <fieldset class="sizes"><legend>${only ? 'Tamanho' : 'Escolha o tamanho'}</legend>${vs.map((v) => {
         const price = v.price ?? p.price;
@@ -399,10 +401,10 @@ ${(p.notes || p.families.length > 0) && html`<section class="desc scent"><h2>Com
     .filter(([k]) => p.notes[k]?.length).map(([k, t, when]) => html`<div><dt>${t} <small>${when}</small></dt><dd>${p.notes[k].join(', ')}</dd></div>`)}</dl>`}
 </section>`}
 ${p.description && html`<section class="desc"><h2>Sobre o produto</h2>${p.description.split(/\n{2,}/).map((t) => html`<p>${t.split('\n').flatMap((l, i) => i ? [raw('<br>'), l] : [l])}</p>`)}</section>`}
-<section class="reviews" id="avaliacoes"><h2>Avaliações</h2>${reviews.length ? html`<ul>${reviews.map((r) => html`<li><span class="stars"><i aria-label="Nota ${r.rating} de 5">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</i></span>${r.text && html`<p>${r.text}</p>`}<small>${r.name}, compra verificada em ${new Date(r.created).toLocaleDateString('pt-BR')}</small></li>`)}</ul>` : html`<p>Ainda sem avaliações. Só quem comprou pode avaliar.</p>`}</section>
+${reviews.length > 0 && html`<section class="reviews" id="avaliacoes"><h2>Avaliações</h2><ul>${reviews.map((r) => html`<li><span class="stars"><i aria-label="Nota ${r.rating} de 5">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</i></span>${r.text && html`<p>${r.text}</p>`}<small>${r.name}, compra verificada em ${new Date(r.created).toLocaleDateString('pt-BR')}</small></li>`)}</ul></section>`}
 ${related.length > 0 && html`<section class="shelf"><div class="shelf-h"><h2>Veja também</h2><a href="/c/${p.category_slug}">Ver todos</a></div>${grid(related)}</section>`}
 </div>
-${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`<small>A partir de</small>`}<strong>${brl(p.price)}</strong><small>${installmentText(p.price)}</small></span><button class="btn gold" data-buybar>Comprar agora</button></div>`}` });
+${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`<small>A partir de</small>`}<strong>${brl(p.price)}</strong>${installmentText(p.price) && html`<small>${installmentText(p.price)}</small>`}</span><button class="btn gold" data-buybar>Comprar agora</button></div>`}` });
 }
 
 // ---------- Carrinho, finalização e favoritos ----------

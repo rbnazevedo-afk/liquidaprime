@@ -468,10 +468,13 @@ test('modo de teste: compra, envio, entrega e avaliação', async () => {
   assert.ok((await demo.call(url)).data.includes('BR123'));
   await demo.call(`/api/admin/pedidos/${o.id}/entregar`, 'POST', {});
   assert.equal((await demo.call(`/api/pedido/${token}/avaliar`, 'POST', { product_id: p.id, rating: 5, text: 'Muito bom' })).status, 200);
-  assert.ok(!(await demo.call(`/p/${p.slug}`)).data.includes('Muito bom'));
+  const before = (await demo.call(`/p/${p.slug}`)).data;
+  assert.ok(!before.includes('Muito bom'));
+  assert.ok(!before.includes('id="avaliacoes"') && !before.includes('Ainda sem avaliações'), 'sem avaliação aprovada, a seção não aparece');
   const rev = (await demo.call('/api/admin/avaliacoes')).data[0];
   await demo.call(`/api/admin/avaliacoes/${rev.id}`, 'PATCH', { approved: true });
-  assert.ok((await demo.call(`/p/${p.slug}`)).data.includes('Muito bom'));
+  const after = (await demo.call(`/p/${p.slug}`)).data;
+  assert.ok(after.includes('Muito bom') && after.includes('<h2>Avaliações</h2>'));
 });
 
 test('manutenção de preços: individual, em lote e regras', async () => {
@@ -746,6 +749,43 @@ test('vitrine: card mostra o ml e só a linha do Pix', async () => {
   }
   assert.match(list, /<p class="ml">50, 100 e 200 ml<\/p>/);
   assert.match(cards.join(''), /no Pix<\/b>/);
+});
+
+test('produto: preço e barra de compra sem "até 12x" sem valor', async () => {
+  const shop = await startShop();
+  const href = (await shop.call('/masculinos')).data.match(/href="(\/p\/[^"]+)"/)[1];
+  const page = (await shop.call(href)).data;
+  assert.ok(!/até \d+x/.test(page), 'nada de "até 12x" sem valor da parcela');
+  assert.match(page, /no Pix \(10% de desconto\)<\/b><\/p>/);
+  assert.match(page, /<div class="buybar"><span>[\s\S]*?<strong>R\$[^<]+<\/strong><\/span>/);
+});
+
+test('produto: marca e "para quem" numa linha só, acima do nome', async () => {
+  const shop = await startShop();
+  const href = (await shop.call('/masculinos')).data.match(/href="(\/p\/[^"]+)"/)[1];
+  const page = (await shop.call(href)).data;
+  assert.match(page, /<p class="brand"><a href="\/marca\/[^"]+">[^<]+<\/a> · (Masculino|Unissex)<\/p><h1>/);
+  assert.ok(!page.includes('Para quem:') && !page.includes('facts-mini'));
+});
+
+test('busca sem resultado: sem contagem, filtros e ordenação sobre a lista vazia', async () => {
+  const shop = await startShop();
+  const empty = (await shop.call('/busca?q=xyzzz')).data;
+  assert.match(empty, /Não achamos/);
+  assert.ok(!empty.includes('data-filters') && !empty.includes('0 produtos'));
+  assert.match(empty, /Mais vendidos/);
+  const withFilter = (await shop.call('/busca?q=xyzzz&oferta=1')).data;
+  assert.ok(withFilter.includes('data-filters') && withFilter.includes('Limpar tudo'), 'com filtro escolhido, o cliente consegue tirar');
+  assert.ok((await shop.call('/busca?q=lattafa')).data.includes('data-filters'));
+});
+
+test('home: as 4 fotos da primeira prateleira carregam já (aparecem na 1ª tela do computador)', async () => {
+  const shop = await startShop();
+  const home = (await shop.call('/')).data;
+  const first = home.match(/<div class="grid">[\s\S]*?<\/div>\s*<\/section>/)[0];
+  const imgs = first.match(/<div class="pic"><img [^>]*>/g);
+  assert.equal(imgs.length, 4);
+  assert.ok(imgs.every((i) => !i.includes('loading="lazy"')));
 });
 
 test('vitrine: home com no máximo 4 prateleiras e sem perfume repetido', async () => {
