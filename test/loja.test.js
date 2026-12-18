@@ -768,6 +768,17 @@ test('produto: marca e "para quem" numa linha só, acima do nome', async () => {
   assert.ok(!page.includes('Para quem:') && !page.includes('facts-mini'));
 });
 
+test('busca sem resultado: sem contagem, filtros e ordenação sobre a lista vazia', async () => {
+  const shop = await startShop();
+  const empty = (await shop.call('/busca?q=xyzzz')).data;
+  assert.match(empty, /Não achamos/);
+  assert.ok(!empty.includes('data-filters') && !empty.includes('0 produtos'));
+  assert.match(empty, /Mais vendidos/);
+  const withFilter = (await shop.call('/busca?q=xyzzz&oferta=1')).data;
+  assert.ok(withFilter.includes('data-filters') && withFilter.includes('Limpar tudo'), 'com filtro escolhido, o cliente consegue tirar');
+  assert.ok((await shop.call('/busca?q=lattafa')).data.includes('data-filters'));
+});
+
 test('vitrine: home com no máximo 4 prateleiras e sem perfume repetido', async () => {
   const shop = await startShop();
   const home = (await shop.call('/')).data;

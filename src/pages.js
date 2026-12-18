@@ -243,6 +243,8 @@ export function listing({ url, category, offer, preset = {} }) {
     WHERE p.active = 1 AND v.stock > 0 AND (? = '' OR c.slug = ?) ORDER BY v.position, v.label LIMIT 40`, f.category ?? '', f.category ?? '').map((r) => r.label);
   const link = (n) => { const u = new URLSearchParams(sp); u.set('pagina', n); return `${url.pathname}?${u}`; };
   const filtered = Boolean(f.size.length || f.min || f.max || (!offer && f.offer) || (!category && f.category) || (!preset.brand && f.brand.length) || (!preset.family && f.family.length) || (!preset.gender && f.gender));
+  // Nada encontrado e nenhum filtro escolhido: sem contagem, filtros e ordenação sobre a lista vazia.
+  const bare = total === 0 && !filtered;
   // Filtros escolhidos viram etiquetas com X: cada uma tira só aquele filtro (como na Sephora).
   const without = (key, value) => { const u = new URLSearchParams(sp); value === undefined ? u.delete(key) : u.delete(key, value); u.delete('pagina'); const t = String(u); return t ? `${url.pathname}?${t}` : url.pathname; };
   const clearAll = `${url.pathname}${q ? `?q=${encodeURIComponent(q)}` : ''}`;
@@ -277,11 +279,11 @@ export function listing({ url, category, offer, preset = {} }) {
     title: page > 1 ? `${title}, página ${page}` : title, path: url.pathname, q, noindex: Boolean(q || filtered), current: category ? `/c/${category.slug}` : offer ? '/ofertas' : url.pathname,
     description: preset.description ?? (category && `${category.name} originais na ${settings().store_name}. Pague com Pix ou cartão e receba em todo o Brasil.`),
     body: html`<div class="wrap list">
-<div class="list-h" data-total="${total}"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
+<div class="list-h" data-total="${total}"><h1>${title}</h1>${!bare && html`<p>${total} ${total === 1 ? 'produto' : 'produtos'}</p>`}</div>
 ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
 ${fixed && total > 0 && html`<p class="list-intro">Mostrando resultados para "${fixed}".</p>`}
-<div class="list-body">
-<form class="filters" method="get" data-filters>
+<div class="${bare ? 'list-solo' : 'list-body'}">
+${!bare && html`<form class="filters" method="get" data-filters>
   ${q && html`<input type="hidden" name="q" value="${q}">`}
   <label class="sort"><span>Ordenar por</span><select name="ordem">${Object.entries(SORT_NAMES).map(([k, v]) => html`<option value="${k}" ${f.sort === k && raw('selected')}>${v}</option>`)}</select></label>
   <details class="fbox" data-fbox>
@@ -299,7 +301,7 @@ ${fixed && total > 0 && html`<p class="list-intro">Mostrando resultados para "${
       <div class="fsheet-f"><button class="btn dark" data-fsee>Ver ${total} ${total === 1 ? 'produto' : 'produtos'}</button></div>
     </div>
   </details>
-</form>
+</form>`}
 <div class="list-main">
 ${chips.length > 0 && html`<ul class="fchips" aria-label="Filtros escolhidos">${chips.map(([t, href]) => html`<li><a href="${href}" aria-label="Tirar filtro ${t}">${t} ${icon('close')}</a></li>`)}<li><a class="clear" href="${clearAll}">Limpar tudo</a></li></ul>`}
 ${items.length ? grid(items, 4) : html`<div class="empty"><h2>${q ? `Não achamos "${q}"` : 'Nenhum perfume encontrado'}</h2><p>${filtered ? 'Tire algum filtro para ver mais opções.' : q ? 'Confira a escrita ou fale no WhatsApp.' : 'Veja as marcas ou fale no WhatsApp.'}</p>
