@@ -30,3 +30,14 @@ export const FONTS = ['/fontes/sofia-sans.woff2', '/fontes/sofia-sans-extra-cond
 const CATALOGO_DIR = join(PUBLIC_DIR, 'catalogo');
 const SMALL = new Set(readdirSync(CATALOGO_DIR).filter((f) => f.endsWith('-400.webp')).map((f) => `/catalogo/${f.replace('-400.webp', '.webp')}`));
 export const cardSrcset = (src) => (SMALL.has(src) ? `${src.replace(/\.webp$/, '-400.webp')} 400w, ${src} 800w` : '');
+
+// Navegação mais rápida (skill /leve): quando o dedo ou o mouse para sobre um link da vitrine, o navegador
+// já baixa a próxima página. Só páginas de vitrine (nada de carrinho, checkout, pedido, painel ou API).
+// Vai dentro do HTML e é liberado na CSP pelo hash, como o CSS.
+export const SPECULATION = JSON.stringify({
+  prefetch: [{
+    where: { or: ['/', '/p/*', '/c/*', '/marca/*', '/familia/*', '/masculinos', '/femininos', '/mais-vendidos', '/ofertas', '/marcas', '/familias', '/busca'].map((href_matches) => ({ href_matches })) },
+    eagerness: 'moderate',
+  }],
+});
+export const SPECULATION_HASH = `'sha256-${hash(SPECULATION, 'base64')}'`;
