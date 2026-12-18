@@ -159,7 +159,8 @@ test('vitrine rápida no celular: CSS no HTML liberado pela CSP, fontes própria
 test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tamanho', async () => {
   const { products } = (await demo.call('/api/admin/produtos')).data;
   assert.ok(products.length >= 20, 'pelo menos 20 produtos');
-  assert.ok(products.every((p) => p.images[0]?.startsWith('/catalogo/') && p.stock > 0 && p.description && p.family));
+  assert.ok(products.every((p) => p.images[0]?.startsWith('/catalogo/') && p.stock > 0 && p.description));
+  assert.ok(products.filter((p) => p.family).length > products.length * 0.8, 'quase todos com família olfativa (sem ficha, fica em branco)');
   assert.ok(!(await demo.call('/')).data.includes('Tênis'), 'nada de roupas e tênis');
   const gg = products.find((p) => p.name === 'Good Girl Eau de Parfum');
   const full = (await demo.call(`/api/admin/produtos/${gg.id}`)).data;
