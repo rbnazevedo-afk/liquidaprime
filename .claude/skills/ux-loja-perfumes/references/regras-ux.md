@@ -27,6 +27,13 @@ na home, direto ou por link. Fonte: regra prática da Baymard no mesmo artigo ac
 **H4. No máximo 4 seções de produtos, sem repetir produto.** Critério: contar as prateleiras com
 cards; nenhum produto aparece em duas delas. Fonte: decisão do Ruben (princípio "menos elementos").
 
+**H5. Selos de confiança antes dos produtos.** Critério: a faixa de selos (100% originais,
+satisfação garantida desde 2015, desconto no Pix, 7 dias para devolver) fica logo abaixo do
+título da home, antes da primeira prateleira, em uma linha no computador e compacta (2x2) no
+celular, sem tirar o topo do primeiro card da primeira tela (H2). Selo no meio ou no fim da
+página quase não é visto: o cliente precisa da garantia antes de olhar preço. Fonte: decisão do
+Ruben (18/12/2026).
+
 ## N. Navegação
 
 **N1. Até 6 itens principais no menu.** Critério: o menu de categorias tem no máximo 6 links.
