@@ -277,7 +277,7 @@ export function listing({ url, category, offer, preset = {} }) {
     title: page > 1 ? `${title}, página ${page}` : title, path: url.pathname, q, noindex: Boolean(q || filtered), current: category ? `/c/${category.slug}` : offer ? '/ofertas' : url.pathname,
     description: preset.description ?? (category && `${category.name} originais na ${settings().store_name}. Pague com Pix ou cartão e receba em todo o Brasil.`),
     body: html`<div class="wrap list">
-<div class="list-h"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
+<div class="list-h" data-total="${total}"><h1>${title}</h1><p>${total} ${total === 1 ? 'produto' : 'produtos'}</p></div>
 ${preset.intro && html`<p class="list-intro">${preset.intro}</p>`}
 ${fixed && total > 0 && html`<p class="list-intro">Mostrando resultados para "${fixed}".</p>`}
 <div class="list-body">
@@ -296,7 +296,7 @@ ${fixed && total > 0 && html`<p class="list-intro">Mostrando resultados para "${
       ${sizes.length > 0 && section(['tamanho', 'size'], 'Tamanho', f.size, sizes.map((l) => [l, l]), 'Todos')}
       ${!category && section(['categoria', 'category'], 'Categoria', f.category, categories().filter((c) => c.n > 0).map((c) => [c.slug, c.name]))}
       ${!offer && html`<details class="fsec" ${f.offer && raw('open')}><summary>Desconto</summary><div class="opts"><label class="opt"><input type="checkbox" name="oferta" value="1" ${f.offer && raw('checked')}><span>Só ofertas</span><small>${count({ offer: true })}</small></label></div></details>`}
-      <div class="fsheet-f"><button class="btn dark">Ver produtos</button></div>
+      <div class="fsheet-f"><button class="btn dark" data-fsee>Ver ${total} ${total === 1 ? 'produto' : 'produtos'}</button></div>
     </div>
   </details>
 </form>

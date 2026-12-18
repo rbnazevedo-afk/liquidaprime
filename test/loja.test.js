@@ -190,7 +190,7 @@ test('filtros no celular: botão Filtrar com contador e etiquetas que tiram um f
   assert.match(page, /<b class="fcount">2<\/b>/, 'o botão mostra quantos filtros estão ligados');
   assert.ok(page.includes('href="/ofertas?de=100&amp;ordem=menor" aria-label="Tirar filtro Feminino"'), 'tirar Feminino mantém o resto');
   assert.ok(page.includes('href="/ofertas?genero=Feminino&amp;ordem=menor"'), 'tirar o preço mínimo mantém o resto');
-  assert.match(page, /Ver produtos/);
+  assert.match(page, /data-fsee>Ver \d+ produtos?<\/button>/, "o botão do painel diz quantos perfumes vão aparecer");
   assert.match(page, /<input type="radio" name="genero" value="Feminino" checked><span>Feminino<\/span><small>\d+<\/small>/, 'cada opção mostra quantos perfumes tem');
 });
 
@@ -768,7 +768,7 @@ test('vitrine: busca sem resultado sugere caminhos', async () => {
 
 test('filtros: marca, família e tamanho aceitam mais de uma escolha', async () => {
   const shop = await startShop();
-  const total = (page) => Number(page.match(/<div class="list-h"><h1>[^<]*<\/h1><p>(\d+) produtos?<\/p>/)[1]);
+  const total = (page) => Number(page.match(/data-total="(\d+)"/)[1]);
   const lattafa = total((await shop.call('/busca?q=&marca=Lattafa')).data);
   const armaf = total((await shop.call('/busca?q=&marca=Armaf')).data);
   const page = (await shop.call('/busca?q=&marca=Lattafa&marca=Armaf')).data;
