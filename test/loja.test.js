@@ -425,11 +425,16 @@ test('/saude/pagbank diz se a conta já foi liberada, sem criar cobrança', asyn
   pb.blocked = true;
   const shop = await startShop({ PAGBANK_TOKEN: TOKEN, PAGBANK_API_URL: pb.url, BASE_URL: 'https://loja.example' });
   const before = pb.bodies.length;
-  assert.deepEqual((await shop.call('/saude/pagbank')).data, { pagbank: 'bloqueado' });
+  // Aberto a todos: só "liberado" ou "pendente". O motivo fica no Resumo do painel, com login.
+  assert.deepEqual((await shop.call('/saude/pagbank')).data, { pagbank: 'pendente' });
+  assert.equal((await shop.call('/api/admin/resumo')).status, 401);
+  await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD });
+  assert.equal((await shop.call('/api/admin/resumo')).data.pagbank_access, 'bloqueado');
   pb.blocked = false;
   const other = await startShop({ PAGBANK_TOKEN: TOKEN, PAGBANK_API_URL: pb.url, BASE_URL: 'https://loja.example' });
   assert.deepEqual((await other.call('/saude/pagbank')).data, { pagbank: 'liberado' });
-  assert.deepEqual((await demo.call('/saude/pagbank')).data, { pagbank: 'sem_token' });
+  assert.deepEqual((await demo.call('/saude/pagbank')).data, { pagbank: 'pendente' });
+  assert.equal((await demo.call('/api/admin/resumo')).data.pagbank_access, 'sem_token');
   assert.equal(pb.bodies.length, before, 'nenhum pedido criado');
 });
 
