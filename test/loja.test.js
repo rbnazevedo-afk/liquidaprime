@@ -757,6 +757,14 @@ test('produto: preço e barra de compra sem "até 12x" sem valor', async () => {
   assert.match(page, /<div class="buybar"><span>[\s\S]*?<strong>R\$[^<]+<\/strong><\/span>/);
 });
 
+test('produto: marca e "para quem" numa linha só, acima do nome', async () => {
+  const shop = await startShop();
+  const href = (await shop.call('/masculinos')).data.match(/href="(\/p\/[^"]+)"/)[1];
+  const page = (await shop.call(href)).data;
+  assert.match(page, /<p class="brand"><a href="\/marca\/[^"]+">[^<]+<\/a> · (Masculino|Unissex)<\/p><h1>/);
+  assert.ok(!page.includes('Para quem:') && !page.includes('facts-mini'));
+});
+
 test('vitrine: home com no máximo 4 prateleiras e sem perfume repetido', async () => {
   const shop = await startShop();
   const home = (await shop.call('/')).data;

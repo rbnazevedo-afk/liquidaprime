@@ -358,7 +358,8 @@ export function productPage(p) {
   const path = `/p/${p.slug}`;
   const only = vs.length === 1;
   const firstFree = vs.find((v) => v.stock > 0)?.id;
-  const facts = [p.gender && ['Para quem:', p.gender], p.families.length && ['Família:', p.families.join(', ')], p.brand && ['Marca:', html`<a href="/marca/${slugify(p.brand)}">${p.brand}</a>`]].filter(Boolean);
+  // Uma linha acima do nome: marca (link) e para quem. A família aparece em "Como é o cheiro".
+  const kicker = [p.brand && html`<a href="/marca/${slugify(p.brand)}">${p.brand}</a>`, p.gender].filter(Boolean);
   return layout({
     title: p.name, description: `${p.name}${p.brand ? ` ${p.brand}` : ''} por ${brl(p.price)}. ${p.description}`, path, image: p.images[0], current: `/c/${p.category_slug}`, noindex: !p.active,
     jsonld: BASE_URL ? [{
@@ -373,10 +374,9 @@ export function productPage(p) {
   <div class="gallery"><div class="pic big"><img id="foto" src="${p.images[0] ?? '/icone.svg'}" alt="${p.name}" width="800" height="800">${p.off > 0 && html`<span class="off">-${p.off}%</span>`}</div>
     ${p.images.length > 1 && html`<div class="thumbs">${p.images.map((src, i) => html`<button data-thumb="${src}" aria-label="Ver foto ${i + 1}" ${i === 0 && raw('aria-current="true"')}><img src="${src}" alt="" width="80" height="80"></button>`)}</div>`}</div>
   <div class="buy">
-    ${p.brand && html`<p class="brand">${p.brand}</p>`}<h1>${p.name}</h1>
+    ${kicker.length > 0 && html`<p class="brand">${kicker.map((k, i) => (i ? html` · ${k}` : k))}</p>`}<h1>${p.name}</h1>
     ${p.rating_count > 0 && html`<a class="to-reviews" href="#avaliacoes">${stars(p.rating, p.rating_count)}</a>`}
     <div data-price-box>${priceBlock(p.price, p.old_price, s, p.price_max > p.price)}</div>
-    ${facts.length > 0 && html`<ul class="facts-mini">${facts.map(([k, v]) => html`<li><span>${k}</span> ${v}</li>`)}</ul>`}
     ${p.stock ? html`<form data-buy>
       <fieldset class="sizes"><legend>${only ? 'Tamanho' : 'Escolha o tamanho'}</legend>${vs.map((v) => {
         const price = v.price ?? p.price;
