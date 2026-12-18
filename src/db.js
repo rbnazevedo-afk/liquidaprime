@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { normalize, slugify } from './util.js';
 import { CATEGORIES, PERFUMES } from './catalogo.js';
+import { PERFUMES_ATLANTICO } from './catalogo-atlantico.js';
 
 export const DATA_DIR = resolve(process.env.DATA_DIR || join(import.meta.dirname, '..', 'data'));
 export const UPLOAD_DIR = join(DATA_DIR, 'fotos');
@@ -316,6 +317,34 @@ if (!get("SELECT 1 FROM settings WHERE key = 'catalogo_perfumaria'")) {
     run("INSERT INTO settings (key, value) VALUES ('catalogo_perfumaria', 'true')");
   });
   settingsCache = null;
+}
+// 18/12/2026: perfumes da Atlântico acima de R$ 200 (custo + 30%), pedido do Ruben. Cada perfume entra uma vez só:
+// a chave dele fica anotada em "catalogo_atlantico", então um apagado no painel não volta, e os que forem
+// acrescentados depois em catalogo-atlantico.js entram no próximo início. Perfume que já existe (mesmo nome e marca) não duplica.
+{
+  const done = new Set(JSON.parse(get("SELECT value FROM settings WHERE key = 'catalogo_atlantico'")?.value || '[]'));
+  const novos = PERFUMES_ATLANTICO.filter((p) => !done.has(p.key));
+  if (novos.length) tx(() => {
+    const has = new Set(all('SELECT name, brand FROM products').map((p) => normalize(`${p.brand} ${p.name}`)));
+    novos.forEach((p, n) => {
+      done.add(p.key);
+      if (has.has(normalize(`${p.brand} ${p.name}`))) return;
+      const c = get('SELECT id, name FROM categories WHERE slug = ?', p.cat);
+      if (!c) return;
+      const cheapest = p.variants.reduce((a, v) => (v.price < a.price ? v : a));
+      const family = p.family.join(', ');
+      const { lastInsertRowid: id } = run(
+        `INSERT INTO products (slug, name, brand, gender, family, notes, category_id, description, price, old_price, images, featured, sold, search, created)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+        uniqueSlug('products', `${p.name} ${p.brand}`), p.name, p.brand, p.gender, family, p.notes ? JSON.stringify(p.notes) : '',
+        c.id, p.description, cheapest.price, null, JSON.stringify([`/catalogo/${p.key}.webp`]),
+        searchText({ ...p, family }, c.name), Date.now() - 86_400_000 - n * 60_000);
+      p.variants.forEach((v, i) => run('INSERT INTO variants (product_id, label, stock, price, old_price, position) VALUES (?, ?, ?, ?, NULL, ?)',
+        id, v.label, v.stock, v.price, i));
+    });
+    run("INSERT INTO settings (key, value) VALUES ('catalogo_atlantico', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      JSON.stringify([...done]));
+  });
 }
 // 17/12/2026: a loja deixou de vender decants. Os que já existem saem da vitrine (ficam no painel, desativados,
 // para não perder o histórico de pedidos) e a categoria some do menu. Roda uma vez só.

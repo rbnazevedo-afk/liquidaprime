@@ -193,6 +193,17 @@ test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tam
   await demo.call(`/api/admin/produtos/${t.id}`, 'DELETE');
 });
 
+test('perfumes da Atlântico: entram uma vez, com foto oficial, custo + 30% e sem duplicar os que já existiam', async () => {
+  const { products } = (await demo.call('/api/admin/produtos')).data;
+  assert.ok(products.length >= 200, 'catálogo com os perfumes da Atlântico');
+  const nine = products.find((p) => p.brand === 'Afnan' && p.name === '9PM Elixir');
+  assert.equal(nine.price, 31070, 'R$ 239,00 de custo + 30%');
+  assert.ok(nine.images[0].startsWith('/catalogo/') && nine.description && nine.family);
+  assert.equal(products.filter((p) => p.name === 'Liquid Brun Eau de Parfum').length, 1, 'perfume que já estava na loja não é duplicado');
+  const ikonik = (await demo.call(`/api/admin/produtos/${products.find((p) => p.name === 'Ikonik Man Eau de Parfum').id}`)).data;
+  assert.deepEqual(ikonik.variants.map((v) => v.label), ['60 ml', '100 ml'], 'tamanhos do mesmo perfume viram opções de um produto só');
+});
+
 test('filtros no celular: botão Filtrar com contador e etiquetas que tiram um filtro só', async () => {
   const plain = (await demo.call('/ofertas')).data;
   assert.match(plain, /<details class="fbox" data-fbox>/);
