@@ -149,6 +149,11 @@ test('vitrine rápida no celular: CSS no HTML liberado pela CSP, fontes própria
   const foto = await demo.call(small[1]);
   assert.equal(foto.status, 200);
   assert.equal(foto.headers.get('content-type'), 'image/webp');
+  // Skill /leve: próxima página da vitrine pré-carregada, regra liberada na CSP só pelo hash.
+  const rules = data.match(/<script type="speculationrules">([^<]*)<\/script>/)[1];
+  assert.ok(headers.get('content-security-policy').includes(`'sha256-${createHash('sha256').update(rules).digest('base64')}'`));
+  assert.doesNotMatch(headers.get('content-security-policy'), /unsafe-inline/);
+  assert.doesNotMatch(rules, /carrinho|checkout|pedido|admin|api/);
 });
 
 test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tamanho', async () => {

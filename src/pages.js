@@ -4,7 +4,7 @@ import { all, settings, categories, listProducts, searchWords, variantsOf, brand
 import { slugify, normalize } from './util.js';
 import { STATUS, itemsOf } from './orders.js';
 import { BASE_URL, simulated, PRODUCTION } from './payments.js';
-import { asset, STORE_CSS, FONTS, cardSrcset } from './assets.js';
+import { asset, STORE_CSS, FONTS, cardSrcset, SPECULATION } from './assets.js';
 import { freteReady } from './frete.js';
 import { emailReady } from './email.js';
 
@@ -69,7 +69,7 @@ ${BASE_URL && html`<meta property="og:url" content="${BASE_URL}${path}"><meta pr
 <meta name="theme-color" content="#000000"><link rel="icon" href="${asset('/icone.png')}" type="image/png"><link rel="apple-touch-icon" href="${asset('/icone.png')}">
 ${FONTS.map((f) => html`<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`)}
 <style>${raw(STORE_CSS)}</style>${jsonld.map((j) => jsonScript('application/ld+json', j))}
-<script src="${asset('/loja.js')}" defer></script>
+<script src="${asset('/loja.js')}" defer></script>${!bare && raw(`<script type="speculationrules">${SPECULATION}</script>`)}
 </head><body>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 ${!PRODUCTION && simulated && html`<p class="testbar">Modo de teste: nada é cobrado</p>`}

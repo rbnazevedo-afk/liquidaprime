@@ -9,7 +9,7 @@ import { quote, createOrder, shippingFor, orderByToken, itemsOf, markPaid, syncO
 import { simulated, paymentsReady, pagbankAccess, validSignature, noticeOrderId, WEBHOOK_PATH, BASE_URL, PRODUCTION } from './payments.js';
 import { adminRoutes, isAdmin, announceSetup, cleanPhotos } from './admin.js';
 import { illustration } from './illustrations.js';
-import { staticFile, asset, STORE_CSS_HASH, FONTS } from './assets.js';
+import { staticFile, asset, STORE_CSS_HASH, SPECULATION_HASH, FONTS } from './assets.js';
 
 if (PRODUCTION && !BASE_URL.startsWith('https://')) {
   console.error('Em produção, BASE_URL precisa ser o endereço https da loja. Confira o arquivo .env.');
@@ -20,7 +20,7 @@ const BASE_HOST = BASE_URL ? new URL(BASE_URL).host : '';
 const TYPES = { '.woff2': 'font/woff2', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
 const SECURITY = {
-  'Content-Security-Policy': `default-src 'self'; script-src 'self'; style-src 'self' ${STORE_CSS_HASH}; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
+  'Content-Security-Policy': `default-src 'self'; script-src 'self' ${SPECULATION_HASH}; style-src 'self' ${STORE_CSS_HASH}; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   // Navegadores antigos que não entendem frame-ancestors; e nada de câmera, microfone ou localização.
