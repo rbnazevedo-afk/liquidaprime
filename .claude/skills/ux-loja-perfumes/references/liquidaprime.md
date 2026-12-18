@@ -94,3 +94,14 @@ Ficaram para a rodada 2: filtros (problema 5: múltipla escolha, ordem, abertos 
 Ideias para a rodada 3 (de outra conversa, não propostas ainda): tablet (600–900 px) com 3 cards por
 linha; página do produto com foto e compra lado a lado no tablet; foto do produto acompanhando a
 rolagem no computador.
+
+**Rodada 4 (18/12/2026), PR #34, aprovada pelo Ruben (as 5 propostas):**
+1. Página do produto e barra fixa sem "até 12x" sem valor (C2 vale também fora do card). `installmentText()` só devolve parcela sem juros com valor.
+2. Produto: marca (link) e "para quem" numa linha acima do nome; saíram Para quem / Família / Marca embaixo do preço.
+3. Seção Avaliações só aparece com avaliação aprovada.
+4. Busca sem resultado e sem filtro escolhido: sem "0 produtos", filtros e ordenação (`bare` em `listing()`).
+5. Home: as 4 fotos da primeira prateleira sem `loading="lazy"` (I3 no computador).
+
+Ficaram para a próxima: aviso "Produto no carrinho" cobre texto no meio da tela; "Ver todos", migalhas e
+"Como funciona" com toque menor que 44 px (R2); prateleiras com 3 perfumes deixam buraco na grade;
+no celular a foto ocupa quase toda a 1ª tela do produto.
