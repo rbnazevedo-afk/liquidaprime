@@ -813,6 +813,7 @@ test('checkout: CEP primeiro, endereço para conferir e complemento atrás de li
   assert.ok(at('cep') < at('street') && at('street') < at('number'), 'CEP antes do endereço, número depois');
   assert.match(page, /<div class="fields addr w2" data-addr-fields hidden>/, 'rua, bairro e cidade só abrem se o CEP não preencher');
   assert.match(page, /data-compl>\+ Adicionar complemento<\/button>/);
+  assert.match(page, /E-mail <small>para avisos da entrega<\/small>/);
   assert.match(page, /Celular com DDD <small>para avisos da entrega<\/small>/);
   assert.match(page, /CPF <small>exigido para o pagamento<\/small>/);
   for (const n of ['name', 'email', 'phone', 'cpf', 'cep', 'street', 'number', 'complement', 'district', 'city']) assert.ok(at(n) > 0, `campo ${n} continua no formulário`);

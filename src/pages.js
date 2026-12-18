@@ -420,7 +420,7 @@ export function checkoutPage() {
   <div class="co-main">
     <section><h2>Seus dados</h2><div class="fields">
       ${field('name', 'Nome completo', 'required autocomplete="name" maxlength="100"', 'w2')}
-      ${field('email', 'E-mail', 'type="email" required autocomplete="email" maxlength="120"')}
+      ${field('email', 'E-mail', 'type="email" required autocomplete="email" maxlength="120"', '', 'para avisos da entrega')}
       ${field('phone', 'Celular com DDD', 'type="tel" required autocomplete="tel-national" inputmode="tel" maxlength="16" data-mask="phone"', '', 'para avisos da entrega')}
       ${field('cpf', 'CPF', 'required inputmode="numeric" maxlength="14" data-mask="cpf"', '', 'exigido para o pagamento')}
     </div></section>
