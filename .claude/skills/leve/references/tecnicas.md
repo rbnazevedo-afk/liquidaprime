@@ -57,8 +57,11 @@ Atualize esta lista quando resolver uma ou achar outra.
    `-400` (gerar com canvas do Chromium, qualidade 0,85). Fotos enviadas pelo painel (`/fotos/`) seguem
    grandes: versão menor no envio mexe no painel e precisa do ok do Ruben. A comparação visual dá até
    ~0,12% de pixels diferentes nas bordas dos frascos (só o redimensionamento, invisível a olho nu).
-3. **Logo do topo** em 192 px para 56 px na tela; **logo do rodapé** 364 px para 144 px. Ganho pequeno (~15 KB).
+3. **Logo do topo e do rodapé**: medido em 18/12, versões menores economizam só ~6 KB (2,5 + 3,6). Abaixo do mínimo; não vale.
 4. **CSS único de 29 KB** embutido em toda página; cada página usa só 20 a 37% dele. Primeiro passo:
    achar regras que nenhuma página usa.
 5. `/icone.svg` (foto de reserva) sai sem cache longo.
 6. No carrinho (página curta), o logo do rodapé aparece na primeira tela com `loading="lazy"`.
+7. ~~Navegação~~ (feito 18/12): regras de pré-carregamento (`SPECULATION` em `src/assets.js`, hash na CSP
+   em `src/server.js`). Só vitrine. Só Chrome/Edge usam; Safari e Firefox ignoram sem erro. Se criar página
+   nova de vitrine, acrescente o endereço na lista; nunca acrescente carrinho, checkout, pedido, painel ou API.
