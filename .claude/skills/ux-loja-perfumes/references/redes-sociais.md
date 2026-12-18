@@ -48,8 +48,8 @@ Cada argumento com a versão curta (regra de `voz.md`) e o cuidado que exige.
 | Envia para todo o Brasil | "Enviamos para todo o Brasil" | Sim |
 | Outlet, preço abaixo do shopping | "Preço de outlet" | Sim. Já é o título da home (PR #28) |
 | Produtos novos, lacrados | "Novos e lacrados" | Só se todo o estoque for lacrado: confirme com o Ruben |
-| Com nota fiscal | "Com nota fiscal" | Só com ok do Ruben: a loja não emite nota (`LEIA-ME.md`, emitida fora) |
-| "Chegam à metade do preço do shopping" | Não usar sem prova | Precisa de comparação real por produto (risco Procon/CONAR) |
+| Com nota fiscal | Não usar | Não. Decisão do Ruben (18/12): a nota é emitida fora da loja |
+| "Chegam à metade do preço do shopping" | Não usar | Não, até haver comparação real de preços por produto. Decisão do Ruben (18/12), risco Procon/CONAR |
 | Ofertas reais, estoque rotativo | "Novidades toda semana" | Só se for verdade na loja |
 | Compre pelo WhatsApp, preço na frente | "Compre pelo WhatsApp" | Sim (botão `data-wa-btn` já existe) |
 | Compra segura, depoimentos | "Compra segura" + Pix e cartão PagBank | Sim. Depoimento só real e com autorização: nunca inventar |
