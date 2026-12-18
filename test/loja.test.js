@@ -401,6 +401,9 @@ test('cartão: envia ao Checkout PagBank com total correto, cupom e parcelas, e 
   assert.deepEqual(body.payment_methods, [{ type: 'CREDIT_CARD' }]);
   assert.equal(body.payment_methods_configs[0].config_options[0].option, 'INSTALLMENTS_LIMIT');
   assert.equal(body.customer.tax_id, '52998224725');
+  // Checkout PagBank: telefone em "phone" (não "phones"), com +55 e celular de 9 dígitos.
+  assert.deepEqual(body.customer.phone, { country: '+55', area: '11', number: '988887777' });
+  assert.equal(body.customer.phones, undefined);
   assert.ok((await live.call(r.data.url)).data.includes('https://pagbank.example/pagar'));
 
   // O cliente paga no PagBank: nasce um pedido ligado ao checkout, sem a referência da loja.
