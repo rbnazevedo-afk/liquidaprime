@@ -250,6 +250,8 @@ try {
     return (await page.textContent('form[data-cep]')).replace(/\s+/g, ' ').trim().slice(0, 150);
   });
   await check('Cupom inválido mostra aviso', async () => {
+    // Depois do frete o carrinho ainda se redesenha uma vez (escolha de PAC/SEDEX); esperar evita digitar no campo que vai sumir.
+    await page.waitForLoadState('networkidle').catch(() => {}); await page.waitForTimeout(1000);
     await page.fill('#c-cup', 'NAOEXISTE123');
     await page.click('form[data-coupon] button');
     await page.waitForSelector('form[data-coupon] .err', { timeout: 8000 });
