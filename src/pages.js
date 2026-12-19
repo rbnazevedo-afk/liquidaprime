@@ -1,6 +1,6 @@
 // Páginas da loja, montadas no servidor para abrir rápido e aparecer no Google.
 import { html, raw, jsonScript, brl } from './util.js';
-import { all, settings, categories, listProducts, searchWords, variantsOf, brands, families } from './db.js';
+import { all, settings, categories, listProducts, searchWords, variantsOf, brands, families, endPromos } from './db.js';
 import { slugify, normalize } from './util.js';
 import { STATUS, itemsOf } from './orders.js';
 import { BASE_URL, simulated, PRODUCTION } from './payments.js';
@@ -156,10 +156,24 @@ export function card(p, eager = false) {
 export const grid = (items, eager = 0) => html`<div class="grid">${items.map((p, i) => card(p, i < eager))}</div>`;
 
 // ---------- Início ----------
+// Até 12 perfumes com estoque para a faixa de promoções (anotados em seen, para não repetir nas prateleiras).
+const take12 = (list, seen) => { const items = list.filter((p) => p.stock).slice(0, 12); items.forEach((p) => seen.add(p.id)); return items; };
+const dayMonth = (ms) => new Date(ms - 1).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+// Prazo da faixa: só fala em data quando todos os perfumes acabam no mesmo dia (sem inventar urgência).
+const promoNote = (items) => {
+  const ends = new Set(items.map((p) => p.promo_until));
+  return ends.size === 1 && !ends.has(0) ? `Preços válidos até ${dayMonth(items[0].promo_until)} ou enquanto durar o estoque` : 'Enquanto durar o estoque';
+};
+const promoStrip = (items, title) => html`<section class="promo" aria-labelledby="promo-h"><div class="wrap">
+  <div class="promo-h"><div><h2 id="promo-h">${title}</h2><p>${promoNote(items)}</p></div>
+  <div class="promo-go"><span class="promo-nav"><button type="button" data-rail-go="-1" aria-label="Voltar" hidden>‹</button><button type="button" data-rail-go="1" aria-label="Ver mais" hidden>›</button></span><a href="/promocoes">Ver todas</a></div></div>
+  <div class="rail" data-rail>${items.map((p, i) => card(p, i < 3))}</div>
+</div></section>`;
 // Nomes curtos das categorias nos atalhos da home. O nome completo continua no título da página da categoria.
 const SHORT_CAT = { 'perfumes-arabes': 'Árabes', nicho: 'Nicho', importados: 'Importados', 'body-splash-e-hidratantes': 'Body splash e hidratantes' };
 
 export function home() {
+  endPromos(); // promoção vencida sai na hora, sem esperar a rotina de cada minuto
   const cats = categories().filter((c) => c.n > 0);
   const s = settings();
   // No máximo 4 prateleiras e nenhum perfume repetido entre elas (pedido do Ruben, 17/12).
@@ -167,7 +181,9 @@ export function home() {
   const take = (list) => { const items = list.filter((p) => p.stock && !seen.has(p.id)).slice(0, 4); items.forEach((p) => seen.add(p.id)); return items; };
   const shelves = [];
   const add = (title, href, items) => { if (shelves.length < 4 && items.length) shelves.push({ title, href, items }); };
-  add('Ofertas', '/ofertas', take(listProducts({ offer: true, sort: 'desconto', limit: 16 }).items));
+  // Faixa de promoções escolhidas no painel, logo abaixo do título. Sem nenhuma escolhida, fica a prateleira Ofertas de antes.
+  const promos = take12(listProducts({ promo: true, sort: 'promo', limit: 24 }).items, seen);
+  if (!promos.length) add('Ofertas', '/ofertas', take(listProducts({ offer: true, sort: 'desconto', limit: 16 }).items));
   add('Mais vendidos', '/mais-vendidos', take(listProducts({ sort: 'vendidos', limit: 16 }).items));
   for (const c of cats) add(c.name, `/c/${c.slug}`, take(listProducts({ category: c.slug, limit: 16 }).items));
   return layout({
@@ -184,6 +200,7 @@ export function home() {
   <h1>Perfumes originais, preço de outlet</h1>
   ${cats.length > 0 && html`<ul class="chips quick" aria-label="Categorias">${cats.map((c) => html`<li><a href="/c/${c.slug}">${SHORT_CAT[c.slug] ?? c.name}</a></li>`)}<li><a href="/familias">Famílias olfativas</a></li></ul>`}
 </div></section>
+${promos.length > 0 && promoStrip(promos, s.promo_title || 'Promoções da semana')}
 ${cats.length > 0 && html`<section class="wrap facts"><ul>
   <li>${icon('seal')}<span><b>100% originais</b></span></li>
   <li>${icon('trophy')}<span><b>Satisfação garantida</b> desde 2015</span></li>
@@ -191,7 +208,7 @@ ${cats.length > 0 && html`<section class="wrap facts"><ul>
   <li>${icon('back')}<span><b>7 dias</b> para devolver</span></li>
 </ul></section>`}
 ${!cats.length && html`<section class="wrap empty"><h2>A loja abre em breve</h2><p>Os primeiros produtos estão a caminho. Enquanto isso, fale com a gente ou siga as redes.</p>${s.whatsapp && html`<a class="btn dark" href="${waLink('Olá! Vim pelo site.')}" target="_blank" rel="noopener">Falar no WhatsApp</a>`}</section>`}
-${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 ? 4 : 0)}</section>`)}
+${shelves.map((sh, i) => html`<section class="wrap shelf"><div class="shelf-h"><h2>${sh.title}</h2><a href="${sh.href}">Ver todos</a></div>${grid(sh.items, i === 0 && !promos.length ? 4 : 0)}</section>`)}
 ${cats.length > 0 && html`<section class="wrap shelf"><div class="shelf-h"><h2>Escolha pela família olfativa</h2><a href="/familias">Ver todas</a></div><ul class="chips">${families().map((f) => html`<li><a href="/familia/${slugify(f.name)}">${f.name}</a></li>`)}</ul></section>
 <section class="wrap shelf"><div class="shelf-h"><h2>Marcas</h2><a href="/marcas">Ver todas</a></div><ul class="chips">${brands().map((b) => html`<li><a href="/marca/${slugify(b.name)}">${b.name}</a></li>`)}</ul></section>`}`,
   });
@@ -226,7 +243,7 @@ export function listing({ url, category, offer, preset = {} }) {
   const allBrands = brands().map((b) => b.name);
   const allFamilies = families().map((f) => f.name);
   const f = {
-    category: category?.slug ?? (sp.get('categoria') || undefined), q, offer: offer || sp.get('oferta') === '1',
+    category: category?.slug ?? (sp.get('categoria') || undefined), q, offer: offer || sp.get('oferta') === '1', promo: preset.promo,
     size: picks('tamanho', (v) => v && v.length <= 40), min: money('de'), max: money('ate'),
     brand: preset.brand ? [preset.brand] : picks('marca', (v) => allBrands.includes(v)),
     family: preset.family ? [preset.family] : picks('familia', (v) => allFamilies.includes(v)),
@@ -317,6 +334,7 @@ ${pages > 1 && html`<nav class="pages" aria-label="Páginas">${page > 1 && html`
 export function presetListing(url) {
   const path = url.pathname;
   const name = settings().store_name;
+  if (path === '/promocoes') return listing({ url, preset: { title: settings().promo_title || 'Promoções da semana', promo: true, sort: 'promo', description: `Perfumes originais em promoção na ${name}.` } });
   if (path === '/mais-vendidos') return listing({ url, preset: { title: 'Mais vendidos', sort: 'vendidos', description: `Os perfumes mais vendidos da ${name}.` } });
   const g = path.match(/^\/(masculinos|femininos)$/);
   if (g) {

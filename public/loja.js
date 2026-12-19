@@ -427,3 +427,17 @@ if (order) {
     setTimeout(poll, 10000);
   }
 }
+
+// ---------- Faixa de promoções ----------
+// Setas no computador (no celular, arrasta com o dedo). Somem quando tudo já cabe na tela.
+$$('[data-rail]').forEach((rail) => {
+  const btns = $$('[data-rail-go]', rail.closest('section'));
+  const update = () => {
+    const room = rail.scrollWidth - rail.clientWidth;
+    btns.forEach((b) => { b.hidden = room < 4; b.disabled = b.dataset.railGo === '-1' ? rail.scrollLeft < 4 : rail.scrollLeft > room - 4; });
+  };
+  btns.forEach((b) => b.addEventListener('click', () => rail.scrollBy({ left: Number(b.dataset.railGo) * rail.clientWidth * 0.8, behavior: 'smooth' })));
+  rail.addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  update();
+});

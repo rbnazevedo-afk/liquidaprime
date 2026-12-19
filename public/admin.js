@@ -3,6 +3,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+// Data da promoção: o painel guarda o fim do dia (Brasília); o campo mostra o próprio dia.
+const promoDate = (ms) => (ms ? new Date(ms - 1).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) : '');
+const promoDay = (ms) => new Date(ms - 1).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
 const toInput = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
 // Aceita "1.299,90", "1299,90", "1299.90" e "R$ 59". Devolve centavos, 0 se vazio e NaN se inválido.
 function toCents(v) {
@@ -149,7 +152,7 @@ async function downloadFile(btn, url, label, done) {
 }
 
 // ---------- Produtos ----------
-const view = { q: '', cat: '', show: '' };
+const view = { q: '', cat: '', show: '', sort: '' };
 async function products(main, editId) {
   const data = await api('produtos');
   if (editId) return editor(main, data.categories, await api(`produtos/${editId}`));
@@ -159,19 +162,24 @@ async function products(main, editId) {
   ${examples ? `<div class="alert"><span>A loja tem ${examples} produtos de exemplo. Edite ou apague antes de vender.</span><button class="btn sm bad" data-clear>Apagar exemplos</button></div>` : ''}
   <div class="tools"><input type="search" placeholder="Buscar por nome ou marca" aria-label="Buscar produto" data-q value="${esc(view.q)}">
   <select data-cat aria-label="Categoria"><option value="">Todas as categorias</option>${data.categories.map((c) => `<option value="${c.id}" ${view.cat == c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-  <select data-show aria-label="Situação">${[['', 'Todas as situações'], ['on', 'Na loja'], ['off', 'Ocultos'], ['deal', 'Em oferta'], ['out', 'Esgotados']].map(([v, n]) => `<option value="${v}" ${view.show === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+  <select data-show aria-label="Situação">${[['', 'Todas as situações'], ['on', 'Na loja'], ['off', 'Ocultos'], ['deal', 'Em oferta'], ['promo', 'Na faixa de promoções'], ['out', 'Esgotados']].map(([v, n]) => `<option value="${v}" ${view.show === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+  <select data-sort aria-label="Ordem">${[['', 'Mais recentes primeiro'], ['stock', 'Mais estoque primeiro'], ['promo', 'Ordem da faixa de promoções']].map(([v, n]) => `<option value="${v}" ${view.sort === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
   <form class="bulk" hidden><b data-count></b><select class="dir" name="dir" aria-label="Tipo de ajuste"><option value="-1">Baixar preço em</option><option value="1">Subir preço em</option></select>
-  <label><input class="pct" name="pct" inputmode="numeric" required aria-label="Porcentagem"> %</label><label><input type="checkbox" name="keep" checked> Mostrar o preço atual como "de"</label><label><input type="checkbox" name="round"> Terminar em ,90</label><button class="btn">Aplicar</button></form>
+  <label><input class="pct" name="pct" inputmode="numeric" aria-label="Porcentagem"> %</label><label><input type="checkbox" name="keep" checked> Mostrar o preço atual como "de"</label><label><input type="checkbox" name="round"> Terminar em ,90</label>
+  <label><input type="checkbox" name="promo"> Colocar na faixa de promoções da página inicial</label><label>até <input type="date" name="until" aria-label="Último dia da promoção"> <small>(opcional)</small></label>
+  <button class="btn">Aplicar</button><button type="button" class="btn sm" data-promo-end>Encerrar promoção</button>
+  <p class="hint">Com data, no fim desse dia o perfume sai da faixa e volta ao preço de antes. Para só colocar na faixa sem mudar o preço, deixe a porcentagem vazia. "Encerrar promoção" tira da faixa e volta ao preço de antes na hora.</p></form>
   <p class="hint">Para mudar um preço, digite o novo valor na tabela e aperte Enter.</p>
   <div class="scroll"><table class="products"><thead><tr><th><input type="checkbox" data-all aria-label="Selecionar todos"></th><th></th><th>Produto</th><th>Preço</th><th>Preço anterior</th><th>Estoque</th><th>Na loja</th></tr></thead><tbody></tbody></table></div>`;
   const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const visible = () => data.products.filter((p) => norm(`${p.name} ${p.brand}`).includes(norm(view.q)) && (!view.cat || p.category_id == view.cat)
-    && ({ on: p.active, off: !p.active, deal: p.old_price > p.price, out: !p.stock }[view.show] ?? true));
+    && ({ on: p.active, off: !p.active, deal: p.old_price > p.price, promo: p.promo > 0, out: !p.stock }[view.show] ?? true))
+    .sort({ stock: (a, b) => b.stock - a.stock, promo: (a, b) => (a.promo || 1e9) - (b.promo || 1e9) }[view.sort] ?? (() => 0));
   const draw = () => {
     const list = visible();
     for (const id of chosen) if (!list.some((p) => p.id === id)) chosen.delete(id);
     $('tbody', main).innerHTML = list.map((p) => `<tr data-id="${p.id}" class="${p.active ? '' : 'off'}"><td><input type="checkbox" data-pick ${chosen.has(p.id) ? 'checked' : ''} aria-label="Selecionar ${esc(p.name)}"></td><td><img src="${esc(p.images[0] || '/icone.svg')}" alt="" loading="lazy"></td>
-      <td><button class="name" data-edit="${p.id}">${esc(p.name)}</button><small class="hint">${esc([p.brand, p.category].filter(Boolean).join(', '))} ${p.example ? '<span class="tag">exemplo</span>' : ''}</small></td>
+      <td><button class="name" data-edit="${p.id}">${esc(p.name)}</button><small class="hint">${esc([p.brand, p.category].filter(Boolean).join(', '))} ${p.example ? '<span class="tag">exemplo</span>' : ''}${p.promo ? `<span class="tag">faixa de promoções nº ${p.promo}${p.promo_until ? `, até ${promoDay(p.promo_until)}` : ''}</span>` : ''}</small></td>
       ${p.sized ? `<td data-l="Preço" colspan="2"><button class="link" data-edit="${p.id}">A partir de ${brl(p.price)}, preço por tamanho</button></td>` : `<td data-l="Preço"><input class="money" data-f="price" inputmode="decimal" value="${toInput(p.price)}" aria-label="Preço de ${esc(p.name)}"></td><td data-l="Preço anterior"><input class="money" data-f="old_price" inputmode="decimal" value="${toInput(p.old_price)}" placeholder="Sem oferta" aria-label="Preço anterior de ${esc(p.name)}"></td>`}
       <td data-l="Estoque"><span class="${p.stock ? '' : 'zero'}">${p.stock ? `${p.stock} un.` : 'Esgotado'}</span></td><td data-l="Na loja"><input type="checkbox" data-active ${p.active ? 'checked' : ''} aria-label="Mostrar ${esc(p.name)} na loja"></td></tr>`).join('') || `<tr><td colspan="7" class="empty">${data.products.length ? 'Nenhum produto com esses filtros.' : 'Cadastre o primeiro produto em "Novo produto".'}</td></tr>`;
     bulkBar();
@@ -187,6 +195,7 @@ async function products(main, editId) {
     const t = e.target;
     if (t.matches('[data-cat]')) { view.cat = t.value; return draw(); }
     if (t.matches('[data-show]')) { view.show = t.value; return draw(); }
+    if (t.matches('[data-sort]')) { view.sort = t.value; return draw(); }
     if (t.matches('[data-all]')) { visible().forEach((p) => (t.checked ? chosen.add(p.id) : chosen.delete(p.id))); return draw(); }
     const row = t.closest('tr[data-id]');
     if (!row) return undefined;
@@ -219,17 +228,29 @@ async function products(main, editId) {
     if (t.dataset.edit) go('produtos', Number(t.dataset.edit));
     if (t.matches('[data-new]')) editor(freshMain(), data.categories, null);
     if (t.matches('[data-cats]')) categoriesView(freshMain(), data);
+    if (t.matches('[data-promo-end]') && confirm(`Encerrar a promoção de ${chosen.size} ${chosen.size === 1 ? 'produto' : 'produtos'}? Saem da faixa e voltam ao preço de antes da promoção.`)) {
+      const r = await api('promocao', 'POST', { ids: [...chosen], end: true });
+      toast(r.n ? `Promoção encerrada em ${r.n} ${r.n === 1 ? 'produto' : 'produtos'}.` : 'Nenhum dos escolhidos estava na faixa.');
+      go('produtos');
+    }
     if (t.matches('[data-clear]') && confirm(`Apagar os ${examples} produtos de exemplo? Não dá para desfazer.`)) { await api('produtos/exemplos', 'DELETE'); toast('Exemplos apagados.'); go('produtos'); }
   }));
   $('.bulk', main).addEventListener('submit', guard(async (e) => {
     e.preventDefault();
     const f = e.target.elements;
+    const many = `${chosen.size} ${chosen.size === 1 ? 'produto' : 'produtos'}`;
+    const promo = f.promo.checked ? { promo: true, promo_until: f.until.value } : {};
+    if (!f.pct.value.trim() && promo.promo) {
+      const r = await api('promocao', 'POST', { ids: [...chosen], promo_until: f.until.value });
+      toast(`${r.n} ${r.n === 1 ? 'produto colocado' : 'produtos colocados'} na faixa de promoções.`);
+      return go('produtos');
+    }
     const pct = Number(f.pct.value.replace(',', '.'));
     if (!Number.isInteger(pct) || pct < 1) throw new Error('Digite a porcentagem em número inteiro. Ex.: 10');
     const down = f.dir.value === '-1';
-    if (!confirm(`${down ? 'Baixar' : 'Subir'} em ${pct}% o preço de ${chosen.size} ${chosen.size === 1 ? 'produto' : 'produtos'}?`)) return;
-    const r = await api('reajuste', 'POST', { ids: [...chosen], percent: pct * (down ? -1 : 1), keep_old: f.keep.checked, round90: f.round.checked });
-    toast(`Preço mudado em ${r.n} ${r.n === 1 ? 'produto' : 'produtos'}.`);
+    if (!confirm(`${down ? 'Baixar' : 'Subir'} em ${pct}% o preço de ${many}${promo.promo ? ' e colocar na faixa de promoções' : ''}?`)) return undefined;
+    const r = await api('reajuste', 'POST', { ids: [...chosen], percent: pct * (down ? -1 : 1), keep_old: f.keep.checked, round90: f.round.checked, ...promo });
+    toast(`Preço mudado em ${r.n} ${r.n === 1 ? 'produto' : 'produtos'}${promo.promo ? ', já na faixa de promoções' : ''}.`);
     go('produtos');
   }));
   return undefined;
@@ -282,6 +303,10 @@ function editor(main, cats, p) {
     <h3>Fotos</h3><div class="photos"></div><label class="drop">Escolher fotos<small>A primeira foto é a capa. Até 8 fotos, de preferência com fundo branco.</small><input type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
     <label class="check"><input type="checkbox" name="active" ${!p || p.active ? 'checked' : ''}><span>Mostrar na loja</span></label>
     <label class="check"><input type="checkbox" name="featured" ${p?.featured ? 'checked' : ''}><span>Destacar<small>Aparece primeiro na página inicial e na categoria.</small></span></label>
+    <fieldset class="promo-box"><legend>Faixa de promoções da página inicial</legend>
+    <label class="check"><input type="checkbox" name="promo" ${p?.promo ? 'checked' : ''}><span>Mostrar na faixa de promoções<small>Fica logo abaixo do título da página inicial. Marque junto com a mudança de preço: o preço de antes fica guardado.</small></span></label>
+    <div class="two"><label>Posição na faixa<input name="promo_pos" type="number" min="1" max="999" value="${p?.promo || ''}" placeholder="No fim"><small>1 = primeiro.</small></label>
+    <label>Último dia (opcional)<input name="promo_until" type="date" value="${promoDate(p?.promo_until)}"><small>No fim do dia, sai da faixa e volta ao preço de antes.</small></label></div></fieldset>
   </div></div><div class="foot-actions"><button class="btn main">Salvar produto</button><button type="button" class="btn" data-back>Cancelar</button>${p ? '<button type="button" class="btn bad" data-del>Apagar produto</button>' : ''}<p class="err" role="alert"></p></div></form>`;
   const form = $('form', main);
   const err = $('.err', main);
@@ -319,6 +344,7 @@ function editor(main, cats, p) {
     btn.disabled = true;
     try {
       await api(p ? `produtos/${p.id}` : 'produtos', p ? 'PUT' : 'POST', { name: f.name.value, brand: f.brand.value, category_id: Number(f.category_id.value), description: f.description.value, price, old_price: old || null, active: f.active.checked, featured: f.featured.checked, images: s.images, variants,
+        promo: f.promo.checked, promo_pos: f.promo_pos.value, promo_until: f.promo_until.value,
         gender: f.gender.value, family: [...form.querySelectorAll('[name=family]:checked')].map((x) => x.value), notes: { topo: f.n_topo.value, coracao: f.n_coracao.value, fundo: f.n_fundo.value } });
       dirty = false;
       toast('Produto salvo.');
@@ -399,7 +425,7 @@ async function config(main) {
   const f = (k, label, help = '', attrs = '') => `<label>${label}<input name="${k}" value="${esc(s[k])}" ${attrs}>${help ? `<small>${help}</small>` : ''}</label>`;
   const regions = { sp: 'São Paulo', sudeste: 'RJ, MG e ES', sul: 'Sul', centro: 'Centro-Oeste', nordeste: 'Nordeste', norte: 'Norte' };
   main.innerHTML = `<div class="head"><h1>Configurações</h1></div><div class="config">
-  <form data-set><section><h2>Dados da empresa</h2><p class="hint">Aparecem no rodapé e nos termos. A lei exige razão social, CNPJ, endereço e contato.</p><div class="two">${f('store_name', 'Nome da loja')}${f('legal_name', 'Razão social')}${f('cnpj', 'CNPJ')}${f('email', 'E-mail de atendimento', '', 'type="email"')}</div>${f('address', 'Endereço completo')}${f('announcement', 'Aviso no topo do site')}<label>Quem somos<textarea name="about" rows="4">${esc(s.about)}</textarea></label><button class="btn main">Salvar dados</button></section></form>
+  <form data-set><section><h2>Dados da empresa</h2><p class="hint">Aparecem no rodapé e nos termos. A lei exige razão social, CNPJ, endereço e contato.</p><div class="two">${f('store_name', 'Nome da loja')}${f('legal_name', 'Razão social')}${f('cnpj', 'CNPJ')}${f('email', 'E-mail de atendimento', '', 'type="email"')}</div>${f('address', 'Endereço completo')}${f('announcement', 'Aviso no topo do site')}${f('promo_title', 'Título da faixa de promoções', 'Ex.: Promoções da semana, Queima de estoque. Os perfumes da faixa se escolhem em Produtos.', 'maxlength="40"')}<label>Quem somos<textarea name="about" rows="4">${esc(s.about)}</textarea></label><button class="btn main">Salvar dados</button></section></form>
   <form data-set><section><h2>Redes sociais e WhatsApp</h2><p class="hint">Deixe vazio para esconder o botão.</p><div class="two">${f('whatsapp', 'WhatsApp', 'Com 55 e DDD, só números.')}${f('instagram', 'Instagram')}${f('tiktok', 'TikTok')}${f('facebook', 'Facebook')}${f('youtube', 'YouTube')}${f('x', 'X')}</div><button class="btn main">Salvar redes</button></section></form>
   <form data-set data-ship><section><h2>Frete</h2><p class="hint">${s.frete_ready ? 'SuperFrete ligado: o cliente escolhe PAC, SEDEX ou Mini Envios, com o preço calculado na hora. Peso: 1 ml = 1 g.' : s.frete_token ? 'Falta o CEP de origem para ligar o SuperFrete.' : 'SuperFrete desligado: falta colocar SUPERFRETE_TOKEN na hospedagem (veja o LEIA-ME). Enquanto isso vale a tabela abaixo.'}</p><div class="two">${f('origin_cep', 'CEP de onde saem as encomendas', '', 'inputmode="numeric" maxlength="9"')}${f('handling_days', 'Dias para postar', 'Somados ao prazo dos Correios.', 'type="number" min="0" max="30"')}<label>Valor a mais em cada envio (R$)<input name="shipping_extra" class="money" inputmode="decimal" value="${toInput(s.shipping_extra)}" placeholder="0,00"><small>Somado ao preço do SuperFrete, para embalagem e outros custos.</small></label></div><h3>Tabela fixa por região</h3><p class="hint">Usada só quando o SuperFrete está desligado ou não responde.</p><table><thead><tr><th>Região</th><th>Valor (R$)</th><th>Prazo (dias úteis)</th></tr></thead><tbody>${Object.entries(regions).map(([k, n]) => `<tr><td>${n}</td><td><input class="money" name="p_${k}" inputmode="decimal" value="${(s.shipping[k].price / 100).toFixed(2).replace('.', ',')}" aria-label="Frete ${n}"></td><td><input class="num" name="d_${k}" type="number" min="1" value="${s.shipping[k].days}" aria-label="Prazo ${n}"></td></tr>`).join('')}</tbody></table><label>Frete grátis a partir de (R$)<input name="free" class="money" inputmode="decimal" value="${toInput(s.free_shipping)}" placeholder="Não oferecer"></label><button class="btn main">Salvar frete</button></section></form>
   <form data-set><section><h2>Pagamento</h2><p class="hint">${s.payments_ready ? 'PagBank conectado.' : 'O PagBank ainda não está conectado. Veja o passo a passo no LEIA-ME.'}</p><div class="two">${f('pix_discount', 'Desconto no Pix (%)', 'Use 0 para não dar desconto.', 'type="number" min="0" max="50"')}${f('installments_max', 'Máximo de parcelas', '', 'type="number" min="1" max="12"')}${f('installments_free', 'Parcelas sem juros', 'Até este número de parcelas, os juros ficam por conta da loja no PagBank. 1 = cliente paga os juros.', 'type="number" min="1" max="12"')}</div><button class="btn main">Salvar pagamento</button></section></form>

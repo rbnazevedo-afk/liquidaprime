@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { join, extname } from 'node:path';
-import { all, get, run, settings, categories, listProducts, productBy, brands, families, UPLOAD_DIR } from './db.js';
+import { all, get, run, settings, categories, listProducts, productBy, brands, families, endPromos, UPLOAD_DIR } from './db.js';
 import { UserError, rateLimit, normalize, slugify } from './util.js';
 import * as pages from './pages.js';
 import { quote, createOrder, shippingFor, orderByToken, itemsOf, markPaid, syncOrder, paymentNotice, expireOrders } from './orders.js';
@@ -232,7 +232,7 @@ async function handle(req, res) {
   if (path === '/busca') return page(res, pages.listing({ url }));
   if (path === '/marcas') return page(res, pages.brandsPage());
   if (path === '/familias') return page(res, pages.familiesPage());
-  if (/^\/(mais-vendidos|masculinos|femininos|marca\/[a-z0-9-]+|familia\/[a-z0-9-]+)$/.test(path)) {
+  if (/^\/(promocoes|mais-vendidos|masculinos|femininos|marca\/[a-z0-9-]+|familia\/[a-z0-9-]+)$/.test(path)) {
     const html = pages.presetListing(url);
     return html ? page(res, html) : notFound(res);
   }
@@ -300,6 +300,8 @@ setInterval(async () => {
   expiring = true;
   try { await expireOrders(); } finally { expiring = false; }
 }, 60_000).unref();
+// Promoção com data de fim vencida: sai da faixa da página inicial e volta ao preço de antes.
+setInterval(() => { try { endPromos(); } catch (e) { console.error('[promoções]', e.message); } }, 60_000).unref();
 setInterval(() => cleanPhotos().catch((e) => console.error('[fotos]', e.message)), 6 * 3_600_000).unref();
 
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { server.close(); process.exit(0); });

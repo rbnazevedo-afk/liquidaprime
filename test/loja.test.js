@@ -194,6 +194,57 @@ test('perfumaria: catálogo inicial, famílias, marcas, gênero e preço por tam
   await demo.call(`/api/admin/produtos/${t.id}`, 'DELETE');
 });
 
+test('faixa de promoções: escolhida no painel, no topo da página inicial, e volta ao preço de antes no fim', async () => {
+  const home = async () => (await demo.call('/')).data;
+  assert.ok(!(await home()).includes('class="promo"'), 'sem perfume escolhido, não há faixa');
+  assert.match(await home(), /<h2>Ofertas<\/h2>/, 'e fica a prateleira Ofertas de antes');
+  const cat = (await demo.call('/api/admin/produtos')).data.categories[0].id;
+  const made = await demo.call('/api/admin/produtos', 'POST', { name: 'Perfume Promo', brand: 'Marca Promo', category_id: cat, price: 10000, active: true, images: [], variants: [{ label: '100 ml', stock: 7 }] });
+  const id = made.data.id;
+  const tomorrow = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  assert.equal((await demo.call('/api/admin/reajuste', 'POST', { ids: [id], percent: -20, keep_old: true, promo: true, promo_until: '2020-01-01' })).status, 400, 'data que já passou');
+  assert.equal((await demo.call('/api/admin/reajuste', 'POST', { ids: [id], percent: -20, keep_old: true, promo: true, promo_until: tomorrow })).status, 200);
+  let p = (await demo.call(`/api/admin/produtos/${id}`)).data;
+  assert.deepEqual([p.price, p.old_price, p.promo > 0, p.promo_until > Date.now()], [8000, 10000, true, true]);
+  const page = await home();
+  const strip = page.indexOf('class="promo"');
+  assert.ok(strip > 0 && strip < page.indexOf('class="wrap facts"'), 'faixa logo abaixo do título, antes dos selos');
+  assert.match(page, /Promoções da semana/);
+  assert.match(page.slice(strip, page.indexOf('</section>', strip)), /Perfume Promo/);
+  assert.match(page, /Preços válidos até \d\d\/\d\d ou enquanto durar o estoque/);
+  assert.ok(!/<h2>Ofertas<\/h2>/.test(page), 'a faixa toma o lugar da prateleira Ofertas');
+  assert.match((await demo.call('/promocoes')).data, /Perfume Promo/);
+
+  // Perfume com preço por tamanho: entra sem mudar preço, baixa depois, e "Encerrar" volta tudo.
+  const gg = (await demo.call('/api/admin/produtos')).data.products.find((x) => x.name === 'Good Girl Eau de Parfum');
+  const before = (await demo.call(`/api/admin/produtos/${gg.id}`)).data.variants.map((v) => [v.price, v.old_price]);
+  assert.equal((await demo.call('/api/admin/promocao', 'POST', { ids: [gg.id] })).data.n, 1);
+  await demo.call('/api/admin/reajuste', 'POST', { ids: [gg.id], percent: -15, keep_old: true });
+  assert.notDeepEqual((await demo.call(`/api/admin/produtos/${gg.id}`)).data.variants.map((v) => [v.price, v.old_price]), before);
+  const order = await home();
+  assert.ok(order.indexOf('Perfume Promo') < order.indexOf('Good Girl Eau de Parfum'), 'ordem de entrada na faixa');
+  assert.match(order, /Enquanto durar o estoque/, 'prazos diferentes: sem data');
+  assert.equal((await demo.call('/api/admin/promocao', 'POST', { ids: [gg.id], end: true })).data.n, 1);
+  const ended = (await demo.call(`/api/admin/produtos/${gg.id}`)).data;
+  assert.deepEqual([ended.promo, ended.variants.map((v) => [v.price, v.old_price])], [0, before]);
+
+  // Editor: posição e título da faixa.
+  await demo.call(`/api/admin/produtos/${id}`, 'PUT', { ...p, promo: true, promo_pos: 5, promo_until: tomorrow });
+  assert.equal((await demo.call(`/api/admin/produtos/${id}`)).data.promo, 5);
+  await demo.call('/api/admin/config', 'PUT', { promo_title: 'Queima <de> estoque' });
+  assert.match(await home(), /Queima &lt;de&gt; estoque/);
+
+  // Data vencida: sai da faixa e volta ao preço de antes.
+  const db = new DatabaseSync(join(dirs[0], 'loja.db'));
+  db.prepare('UPDATE products SET promo_until = 1 WHERE id = ?').run(id);
+  db.close();
+  assert.ok(!(await home()).includes('class="promo"'));
+  p = (await demo.call(`/api/admin/produtos/${id}`)).data;
+  assert.deepEqual([p.price, p.old_price, p.promo], [10000, null, 0]);
+  await demo.call(`/api/admin/produtos/${id}`, 'DELETE');
+  await demo.call('/api/admin/config', 'PUT', { promo_title: 'Promoções da semana' });
+});
+
 test('perfumes da Atlântico: entram uma vez, com foto oficial, custo + 30% e sem duplicar os que já existiam', async () => {
   const { products } = (await demo.call('/api/admin/produtos')).data;
   assert.ok(products.length >= 200, 'catálogo com os perfumes da Atlântico');

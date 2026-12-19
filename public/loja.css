@@ -453,3 +453,28 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
 .ship-opts { border: 0; padding: 0; margin: .75rem 0 0; }
 .ship-opts legend { font-weight: 700; margin-bottom: .25rem; }
 .ship-opts label { display: flex; gap: .5rem; align-items: center; padding: .375rem 0; font-size: .9375rem; }
+
+/* Faixa de promoções da página inicial (escolhidas no painel). Arrasta com o dedo; não gira sozinha. */
+.promo { background: var(--black); color: #fff; padding-block: 1.5rem 1.75rem; }
+.promo-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; }
+.promo h2 { font: 900 2rem/1 var(--cond); text-transform: uppercase; color: var(--gold); }
+.promo-h p { font-size: .9375rem; color: #c9ccd1; margin-top: .25rem; }
+.promo-go { display: flex; align-items: center; gap: 1.25rem; flex: none; }
+.promo-go a { color: #fff; font-weight: 600; }
+.promo-nav { display: flex; gap: .5rem; }
+.promo-nav button { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid #5b5f66; background: #1d1f23; color: #fff; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.promo-nav button:disabled { opacity: .35; cursor: default; }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 4 * 1rem) / 5); gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.rail::-webkit-scrollbar { display: none; }
+.rail .card { background: #fff; color: var(--ink); padding: .625rem .625rem .875rem; border-radius: 4px; scroll-snap-align: start; }
+.rail .card .off { left: .625rem; top: 1.375rem; }
+@media (max-width: 1100px) { .rail { grid-auto-columns: calc((100% - 3 * 1rem) / 4); } }
+@media (max-width: 900px) {
+  .promo { margin-top: 1rem; padding-block: 1rem 1.25rem; }
+  .promo h2 { font-size: 1.5rem; }
+  .promo-h { margin-bottom: .75rem; }
+  .promo-h p { font-size: .8125rem; }
+  .promo-nav { display: none; }
+  .rail { grid-auto-columns: 42%; gap: .625rem; margin-right: -1rem; padding-right: 1rem; }
+  .rail .card .off { top: 1.125rem; }
+}
