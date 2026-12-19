@@ -101,6 +101,9 @@ e aqui fica só a referência.
   texto sai comprimido (brotli/gzip) e JS/CSS têm `?v=` para cache de um ano. Ao mudar `public/`, reinicie a loja.
 - **Textos legais** (trocas, privacidade, termos): em `infoPage` de `src/pages.js`, puxam razão social, CNPJ, endereço e e-mail das configurações. Ao mudar, atualize `LEGAL_UPDATED`. Pontos em aberto (decants na Anvisa, importados, fotos das marcas): ver com contador ou advogado.
 - **Erro na compra:** no carrinho e no checkout, qualquer erro mostra o botão "Compre pelo WhatsApp" (`data-wa-btn`), já com itens e aviso escritos (pedido do Ruben, 17/12).
+- **Faixa de promoções (19/12/2026):** perfumes escolhidos no painel (`products.promo` = posição, `promo_until` = fim, `promo_back` = preços de antes)
+  aparecem logo abaixo do título da home, numa fileira que se arrasta (não gira sozinha). No fim da data, `endPromos` (db.js) tira da faixa e volta os preços.
+  Sem nenhum escolhido, fica a prateleira Ofertas automática. Página `/promocoes`; título em `promo_title` nas configurações.
 - **Painel seguro (desde 17/12/2026):** verificação em 2 etapas opcional (TOTP, `admin.totp`; emergência:
   `ADMIN_2FA_OFF=1` na Railway), registro de acessos (`admin_log`, últimos 500, no Resumo) e "Sair de todos os aparelhos".
 - **QA diário:** pedido com e-mail `qa@liquidaprime.com.br` (`QA_EMAIL` em `orders.js`, coluna `orders.qa`) é do robô:

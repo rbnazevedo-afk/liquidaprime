@@ -2,7 +2,7 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash, createHmac, randomInt } from 'node:crypto';
 import { writeFile, readdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { db, all, get, run, tx, settings, saveSettings, DEFAULTS, searchText, uniqueSlug, productBy, variantsOf, hydrate, UPLOAD_DIR } from './db.js';
+import { db, all, get, run, tx, settings, saveSettings, DEFAULTS, searchText, uniqueSlug, productBy, variantsOf, hydrate, pricesOf, endPromos, UPLOAD_DIR } from './db.js';
 import { UserError, rateLimit, digits, normalize } from './util.js';
 import { STATUS, itemsOf, cancelOrder, markPaid, syncOrder } from './orders.js';
 import { paymentsReady, pagbankAccess, PRODUCTION, BASE_URL } from './payments.js';
@@ -114,6 +114,24 @@ const priceOf = (v, label = 'Preço') => int(v, 1, 100_000_000, label);
 const oldPriceOf = (v) => (v ? priceOf(v, 'Preço anterior') : null);
 const IMAGE = /^\/(fotos\/[a-f0-9]{32}\.(webp|jpg|png)|catalogo\/[a-z0-9-]+\.webp|exemplo\/[a-z]+-[0-9a-f]{6}\.svg)$/;
 const GENDERS = ['', 'Masculino', 'Feminino', 'Unissex'];
+// Data de fim da promoção (AAAA-MM-DD): vale até o fim do dia, no horário de Brasília. Vazio = sem data.
+function promoUntil(v) {
+  const d = str(v, 10);
+  if (!d) return 0;
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.parse(`${d}T23:59:59.999-03:00`) + 1 : NaN;
+  if (Number.isNaN(t)) throw new UserError('Confira a data de fim da promoção.');
+  if (t <= Date.now()) throw new UserError('A data de fim da promoção já passou.');
+  return t;
+}
+const nextPromo = () => get('SELECT COALESCE(MAX(promo), 0) + 1 AS n FROM products').n;
+// Coloca na faixa: guarda os preços de antes (para voltar sozinho no fim) e põe no fim da fila.
+function startPromo(id, until, pos) {
+  const p = get('SELECT promo FROM products WHERE id = ?', id);
+  if (!p) return false;
+  if (p.promo) run('UPDATE products SET promo_until = ?, promo = ? WHERE id = ?', until, pos || p.promo, id);
+  else run('UPDATE products SET promo = ?, promo_until = ?, promo_back = ? WHERE id = ?', pos || nextPromo(), until, pricesOf(id), id);
+  return true;
+}
 const list = (v, items, len) => (Array.isArray(v) ? v : String(v ?? '').split(',')).map((x) => str(x, len)).filter(Boolean).slice(0, items);
 
 // Com preço em todos os tamanhos, o preço do produto (vitrine, "a partir de") acompanha o tamanho mais barato.
@@ -146,7 +164,11 @@ function saveProduct(id, b) {
   if (!vs.length) throw new UserError('Inclua pelo menos um tamanho ou opção, com o estoque.');
   if (new Set(vs.map((v) => normalize(v.label))).size !== vs.length) throw new UserError('Há dois tamanhos com o mesmo nome.');
   const search = searchText(p, cat.name);
+  const promo = b.promo ? { until: promoUntil(b.promo_until), pos: b.promo_pos ? int(b.promo_pos, 1, 999, 'Posição na faixa') : 0 } : null;
   return tx(() => {
+    // Entrou na faixa agora: os preços de antes ficam guardados antes de salvar os novos.
+    if (id && promo) startPromo(id, promo.until, promo.pos);
+    if (id && !promo) run("UPDATE products SET promo = 0, promo_until = 0, promo_back = '' WHERE id = ?", id);
     if (id) {
       // Os avisos de exemplo saem quando o lojista edita o produto.
       const r = run('UPDATE products SET name=?, brand=?, category_id=?, description=?, price=?, old_price=?, images=?, active=?, featured=?, example=0, search=?, gender=?, family=?, notes=? WHERE id=?',
@@ -164,18 +186,23 @@ function saveProduct(id, b) {
       if (!r.changes) run('INSERT INTO variants (product_id, label, stock, position, price, old_price) VALUES (?, ?, ?, ?, ?, ?)', id, v.label, v.stock, i, v.price, v.old);
     });
     syncPrice(id);
+    if (promo && !get('SELECT promo FROM products WHERE id = ?', id).promo) startPromo(id, promo.until, promo.pos);
     return id;
   });
 }
 
+const idsOf = (b) => (Array.isArray(b.ids) ? b.ids.map(Number).filter(Number.isSafeInteger).slice(0, 5000) : []);
 function bulkPrice(b) {
   const pct = int(b.percent, -90, 200, 'Porcentagem');
   if (!pct) throw new UserError('Informe uma porcentagem diferente de zero.');
-  const ids = Array.isArray(b.ids) ? b.ids.map(Number).filter(Number.isSafeInteger).slice(0, 5000) : [];
+  const ids = idsOf(b);
   if (!ids.length) throw new UserError('Selecione os produtos que vão mudar de preço.');
+  const until = b.promo ? promoUntil(b.promo_until) : null;
   return tx(() => {
     let n = 0;
     for (const id of ids) {
+      // Na faixa de promoções junto com a baixa: guarda o preço de antes primeiro.
+      if (until !== null) startPromo(id, until, 0);
       const p = get('SELECT price, old_price FROM products WHERE id = ?', id);
       if (!p) continue;
       let price = Math.max(1, Math.round(p.price * (1 + pct / 100)));
@@ -200,7 +227,7 @@ function bulkPrice(b) {
   });
 }
 
-const TEXTS = { store_name: 60, announcement: 140, about: 1500, email: 120, legal_name: 120, address: 200 };
+const TEXTS = { store_name: 60, announcement: 140, promo_title: 40, about: 1500, email: 120, legal_name: 120, address: 200 };
 const LINKS = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', x: 'X' };
 function cleanSettings(b) {
   const out = {};
@@ -430,6 +457,14 @@ export const adminRoutes = [
   ['DELETE', /^\/api\/admin\/produtos\/exemplos$/, () => ({ n: Number(run('DELETE FROM products WHERE example = 1').changes) })],
   ['DELETE', /^\/api\/admin\/produtos\/(\d+)$/, ({ params }) => { run('DELETE FROM products WHERE id = ?', Number(params[0])); return { ok: true }; }],
   ['POST', /^\/api\/admin\/reajuste$/, ({ body }) => ({ n: bulkPrice(body) })],
+  // Faixa de promoções: coloca sem mudar preço, ou encerra (sai da faixa e volta ao preço de antes).
+  ['POST', /^\/api\/admin\/promocao$/, ({ body }) => {
+    const ids = idsOf(body);
+    if (!ids.length) throw new UserError('Selecione os produtos.');
+    if (body.end) return { n: endPromos(ids) };
+    const until = promoUntil(body.promo_until);
+    return { n: tx(() => ids.filter((id) => startPromo(id, until, 0)).length) };
+  }],
   ['POST', /^\/api\/admin\/fotos$/, async ({ buffer }) => {
     const ext = SIGNATURES.find(([, test]) => test(buffer))?.[0];
     if (!ext) throw new UserError('Envie uma foto JPG, PNG ou WebP.');

@@ -15,6 +15,7 @@ Sem o PagBank conectado, a loja fica em modo de teste e os pagamentos são simul
 | Mudar um preço | Produtos e preços: digite na tabela e aperte Enter |
 | Mudar vários preços em % | Marque os produtos e use a faixa amarela |
 | Cadastrar produto, foto, tamanho e estoque | Produtos e preços > Novo produto |
+| Promoções no topo da página inicial | Produtos e preços: ordene por "Mais estoque primeiro", marque os perfumes, digite a % de desconto, marque "Colocar na faixa de promoções" e, se quiser, o último dia. No fim desse dia, o perfume sai da faixa e volta ao preço de antes. "Encerrar promoção" faz isso na hora. Título da faixa em Configurações |
 | Esconder um produto sem apagar | Desmarque "Na loja" |
 | Enviar pedido e avisar o cliente | Pedidos |
 | Cupom de desconto | Cupons |

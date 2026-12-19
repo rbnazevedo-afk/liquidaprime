@@ -85,6 +85,10 @@ addColumn('admin', 'totp', "TEXT NOT NULL DEFAULT ''"); // chave da verificaçã
 addColumn('admin', 'totp_step', 'INTEGER NOT NULL DEFAULT 0'); // último código aceito, para não aceitar o mesmo duas vezes
 addColumn('orders', 'shipping_service', "TEXT NOT NULL DEFAULT ''"); // PAC, SEDEX ou Mini Envios (frete pelo SuperFrete)
 addColumn('orders', 'qa', 'INTEGER NOT NULL DEFAULT 0'); // 1 = pedido do robô de QA diário (escondido do painel)
+// Faixa de promoções da página inicial, escolhida no painel (pedido do Ruben, 19/12).
+addColumn('products', 'promo', 'INTEGER NOT NULL DEFAULT 0'); // 0 = fora da faixa; 1, 2, 3... = posição na faixa
+addColumn('products', 'promo_until', 'INTEGER NOT NULL DEFAULT 0'); // quando a promoção acaba (ms); 0 = sem data
+addColumn('products', 'promo_back', "TEXT NOT NULL DEFAULT ''"); // preços de antes da promoção (JSON), para voltar sozinho no fim
 
 const cache = new Map();
 export function prep(sql) {
@@ -112,6 +116,7 @@ export function tx(fn) {
 export const DEFAULTS = {
   store_name: 'LiquidaPrime',
   announcement: '100% originais · Desde 2015 · Envio para todo o Brasil',
+  promo_title: 'Promoções da semana', // título da faixa de promoções da página inicial
   about: 'Desde 2015 vendendo só perfumes originais: árabes, importados, de nicho e body splash. CNPJ ativo e envio para todo o Brasil.',
   whatsapp: '5511959460333',
   email: '', legal_name: '', cnpj: '', address: '',
@@ -180,6 +185,7 @@ const SORTS = {
   desconto: 'stock = 0, CASE WHEN p.old_price > p.price THEN 1.0 * p.price / p.old_price ELSE 1 END, p.id',
   novos: 'stock = 0, p.created DESC, p.id DESC',
   vendidos: 'stock = 0, p.sold DESC, p.featured DESC, p.id',
+  promo: 'stock = 0, p.promo, p.id',
 };
 // Busca tolerante a erro de digitação: palavra que não aparece em nenhum perfume é trocada pela
 // palavra mais parecida do catálogo ("latafa" vira "lattafa", "armanni" vira "armani").
@@ -230,7 +236,7 @@ export function searchWords(q) {
   });
 }
 
-export function listProducts({ category, q, offer, size, min, max, brand, family, gender, sort = 'relevancia', ids, exclude, limit = 24, offset = 0 } = {}) {
+export function listProducts({ category, q, offer, promo, size, min, max, brand, family, gender, sort = 'relevancia', ids, exclude, limit = 24, offset = 0 } = {}) {
   const where = ['p.active = 1'];
   const params = [];
   if (category) { where.push('c.slug = ?'); params.push(category); }
@@ -249,6 +255,7 @@ export function listProducts({ category, q, offer, size, min, max, brand, family
     params.push(`%${word.replace(/[!%_]/g, '!$&')}%`);
   }
   if (offer) where.push('p.old_price > p.price');
+  if (promo) where.push('p.promo > 0');
   if (many(size).length) {
     where.push(`EXISTS (SELECT 1 FROM variants v WHERE v.product_id = p.id AND v.label IN (${marks(many(size).length)}) AND v.stock > 0)`);
     params.push(...many(size));
@@ -283,6 +290,32 @@ export function families() {
 }
 export const categories = () => all(`SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.active = 1) AS n
   FROM categories c ORDER BY c.position, c.id`);
+
+// ---------- Promoções da página inicial ----------
+// Guarda os preços de antes (produto e tamanhos), para a promoção poder voltar ao normal sozinha.
+export const pricesOf = (id) => {
+  const p = get('SELECT price, old_price FROM products WHERE id = ?', id);
+  return p && JSON.stringify({ price: p.price, old: p.old_price, variants: all('SELECT id, price, old_price AS old FROM variants WHERE product_id = ?', id) });
+};
+// Encerra promoções: saem da faixa e voltam aos preços de antes delas.
+// Sem ids, encerra só as que passaram da data de fim.
+export function endPromos(ids, now = Date.now()) {
+  const due = ids
+    ? ids.map((id) => get('SELECT id, promo_back FROM products WHERE id = ? AND promo > 0', id)).filter(Boolean)
+    : all('SELECT id, promo_back FROM products WHERE promo > 0 AND promo_until > 0 AND promo_until <= ?', now);
+  if (!due.length) return 0;
+  tx(() => {
+    for (const p of due) {
+      const back = p.promo_back ? JSON.parse(p.promo_back) : null;
+      if (back) {
+        run('UPDATE products SET price = ?, old_price = ? WHERE id = ?', back.price, back.old, p.id);
+        for (const v of back.variants ?? []) run('UPDATE variants SET price = ?, old_price = ? WHERE id = ? AND product_id = ?', v.price, v.old, v.id, p.id);
+      }
+      run("UPDATE products SET promo = 0, promo_until = 0, promo_back = '' WHERE id = ?", p.id);
+    }
+  });
+  return due.length;
+}
 
 // ---------- Carga inicial ----------
 // A loja virou perfumaria: na primeira vez, sai o que era de roupas e tênis e entra o catálogo de perfumes.
