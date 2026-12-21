@@ -496,3 +496,5 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .toast a { display: inline-block; padding-block: .75rem; margin-block: -.75rem; }
   body:has(.buybar.on) .toast { bottom: 4.25rem; }
 }
+/* Toque de 44 px em links pequenos (Ver todos, migalhas, Como funciona, Remover), sem mudar o desenho. */
+.shelf-h a, .crumbs a, .promises a, button.link[data-del] { display: inline-block; padding-block: .75rem; margin-block: -.75rem; }
