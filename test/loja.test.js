@@ -839,7 +839,7 @@ test('produto: preço e barra de compra sem "até 12x" sem valor', async () => {
   const page = (await shop.call(href)).data;
   assert.ok(!/até \d+x/.test(page), 'nada de "até 12x" sem valor da parcela');
   assert.match(page, /no Pix \(10% de desconto\)<\/b><\/p>/);
-  assert.match(page, /<div class="buybar"><span>[\s\S]*?<strong>R\$[^<]+<\/strong><\/span>/);
+  assert.match(page, /<div class="buybar"><span>[\s\S]*?<strong>R\$[^<]+<\/strong><small class="bar-pay"><b>R\$[^<]+ no Pix<\/b><\/small><\/span>/, 'barra fixa com o preço no Pix, que ela cobre ao abrir no celular');
 });
 
 test('produto: marca e "para quem" numa linha só, acima do nome', async () => {

@@ -488,3 +488,4 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
 }
 .opt[hidden] { display: none; }
 .ffind { width: 100%; min-height: 2.75rem; margin-bottom: .5rem; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 4px; font-size: 1rem; }
+.buybar .bar-pay { display: block; margin-top: .25rem; color: var(--green); font-weight: 700; }

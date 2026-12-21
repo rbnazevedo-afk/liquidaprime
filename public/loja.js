@@ -205,7 +205,12 @@ if (product) {
     if (box && v.dataset.priceHtml) {
       box.innerHTML = v.dataset.priceHtml;
       const bar = $('.buybar strong');
-      if (bar) { bar.textContent = $('strong', box).textContent; $('.buybar small')?.remove(); }
+      if (bar) {
+        bar.textContent = $('strong', box).textContent;
+        $('.buybar small:not(.bar-pay)')?.remove();
+        const pay = $('.buybar .bar-pay'), pix = $('.terms b', box);
+        if (pay && pix) pay.textContent = pix.textContent.replace(/ \(.*\)$/, '');
+      }
     }
     note.textContent = stock <= 3 ? (stock === 1 ? 'Última unidade' : `Restam ${stock} unidades`) : '';
     $$('option', form).forEach((o) => { o.disabled = Number(o.value) > stock; });
@@ -222,10 +227,12 @@ if (product) {
     else toast('Produto no carrinho.', ['/carrinho', 'Ver carrinho']);
   });
   $('[data-buybar]')?.addEventListener('click', () => form.requestSubmit($('[name=go]', form)));
-  // Barra de compra no celular: só aparece depois que os botões de compra saem da tela.
+  // Barra de compra no celular: aparece quando os botões de compra estão fora da tela.
   const buybar = $('.buybar'), buyBtns = form && $('.buy-btns', form);
   if (buybar && buyBtns && 'IntersectionObserver' in window) {
-    new IntersectionObserver(([e]) => buybar.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top < 0)).observe(buyBtns);
+    // Fica visível sempre que os botões de compra estão fora da tela, também ao abrir a página no celular
+    // (antes só depois de rolar além deles). Sem tamanho escolhido, a compra pede o tamanho e rola até ele.
+    new IntersectionObserver(([e]) => buybar.classList.toggle('on', !e.isIntersecting)).observe(buyBtns);
   } else buybar?.classList.add('on');
   $('[data-share]').addEventListener('click', async () => {
     const data = { title: document.title, url: location.href };
