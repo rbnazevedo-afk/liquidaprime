@@ -198,6 +198,8 @@ test('faixa de promoções: escolhida no painel, no topo da página inicial, e v
   const home = async () => (await demo.call('/')).data;
   assert.ok(!(await home()).includes('class="promo"'), 'sem perfume escolhido, não há faixa');
   assert.match(await home(), /<h2>Ofertas<\/h2>/, 'e fica a prateleira Ofertas de antes');
+  const empty = (await demo.call('/promocoes')).data;
+  assert.ok(!empty.includes('Nenhum perfume encontrado') && /href="\/p\//.test(empty), 'sem escolhidos, /promocoes mostra as ofertas');
   const cat = (await demo.call('/api/admin/produtos')).data.categories[0].id;
   const made = await demo.call('/api/admin/produtos', 'POST', { name: 'Perfume Promo', brand: 'Marca Promo', category_id: cat, price: 10000, active: true, images: [], variants: [{ label: '100 ml', stock: 7 }] });
   const id = made.data.id;
@@ -839,7 +841,7 @@ test('produto: preço e barra de compra sem "até 12x" sem valor', async () => {
   const page = (await shop.call(href)).data;
   assert.ok(!/até \d+x/.test(page), 'nada de "até 12x" sem valor da parcela');
   assert.match(page, /no Pix \(10% de desconto\)<\/b><\/p>/);
-  assert.match(page, /<div class="buybar"><span>[\s\S]*?<strong>R\$[^<]+<\/strong><\/span>/);
+  assert.match(page, /<div class="buybar"><span>[\s\S]*?<strong>R\$[^<]+<\/strong><small class="bar-pay"><b>R\$[^<]+ no Pix<\/b><\/small><\/span>/, 'barra fixa com o preço no Pix, que ela cobre ao abrir no celular');
 });
 
 test('produto: marca e "para quem" numa linha só, acima do nome', async () => {
@@ -913,6 +915,10 @@ test('filtros: ordem Para quem, Marca, Preço, Família, Tamanho; os 3 primeiros
   assert.ok(order.every((n) => n > 0), 'todas as seções aparecem');
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'na ordem combinada');
   assert.equal((page.match(/data-wide/g) ?? []).length, 3, 'só Para quem, Marca e Preço abrem sozinhos no computador');
+  // Marca tem muitas opções: ganha o campo "Buscar marca", que não vai para o endereço (sem name).
+  assert.match(page, /<summary>Marca<\/summary><input type="search" class="ffind" data-ffind placeholder="Buscar marca"/);
+  assert.ok(!/data-ffind[^>]* name=/.test(page));
+  assert.ok(!page.includes('placeholder="Buscar para quem"'), 'listas curtas ficam sem o campo');
 });
 
 test('vitrine: busca acha o perfume mesmo com erro de digitação', async () => {

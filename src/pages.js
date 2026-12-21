@@ -286,7 +286,9 @@ export function listing({ url, category, offer, preset = {} }) {
     const opts = options.map(([v, t]) => [v, t, count({ [key]: multi ? [v] : v })]).filter(([v, , n]) => n > 0 || on(v));
     if (!opts.length) return '';
     const chosen = opts.filter(([v]) => on(v)).map(([, t]) => t).join(', ');
-    return html`<details class="fsec" ${chosen && raw('open')} ${wide && raw('data-wide')}><summary>${label}${chosen && html`<small>${chosen}</small>`}</summary><div class="opts">
+    // Lista longa (mais de 12 marcas, por exemplo) ganha um campo para achar a opção digitando.
+    const find = multi && opts.length > 12;
+    return html`<details class="fsec" ${chosen && raw('open')} ${wide && raw('data-wide')}><summary>${label}${chosen && html`<small>${chosen}</small>`}</summary>${find && html`<input type="search" class="ffind" data-ffind placeholder="Buscar ${label.toLowerCase()}" aria-label="Buscar ${label.toLowerCase()}" autocomplete="off">`}<div class="opts">
       ${!multi && html`<label class="opt"><input type="radio" name="${name}" value="" ${!value && raw('checked')}><span>${all}</span></label>`}
       ${opts.map(([v, t, n]) => html`<label class="opt"><input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${v}" ${on(v) && raw('checked')}><span>${t}</span><small>${n}</small></label>`)}
     </div></details>`;
@@ -334,7 +336,12 @@ ${pages > 1 && html`<nav class="pages" aria-label="Páginas">${page > 1 && html`
 export function presetListing(url) {
   const path = url.pathname;
   const name = settings().store_name;
-  if (path === '/promocoes') return listing({ url, preset: { title: settings().promo_title || 'Promoções da semana', promo: true, sort: 'promo', description: `Perfumes originais em promoção na ${name}.` } });
+  if (path === '/promocoes') {
+    const preset = { title: settings().promo_title || 'Promoções da semana', description: `Perfumes originais em promoção na ${name}.` };
+    // Sem perfume escolhido no painel, a página mostra as ofertas (como a home), e não "Nenhum perfume encontrado".
+    if (!listProducts({ promo: true, limit: 0 }).total) return listing({ url, offer: true, preset });
+    return listing({ url, preset: { ...preset, promo: true, sort: 'promo' } });
+  }
   if (path === '/mais-vendidos') return listing({ url, preset: { title: 'Mais vendidos', sort: 'vendidos', description: `Os perfumes mais vendidos da ${name}.` } });
   const g = path.match(/^\/(masculinos|femininos)$/);
   if (g) {
@@ -358,7 +365,7 @@ export function brandsPage() {
   const list = brands();
   return layout({ title: 'Marcas', path: '/marcas', current: '/marcas', description: `Todas as marcas de perfume da ${settings().store_name}.`, body: html`<div class="wrap list">
 <div class="list-h"><h1>Marcas</h1><p>${list.length} ${list.length === 1 ? 'marca' : 'marcas'}</p></div>
-<ul class="index">${list.map((b) => html`<li><a href="/marca/${slugify(b.name)}"><b>${b.name}</b><span>${b.n} ${b.n === 1 ? 'produto' : 'produtos'}</span></a></li>`)}</ul></div>` });
+<ul class="index brands">${list.map((b) => html`<li><a href="/marca/${slugify(b.name)}"><b>${b.name}</b><span>${b.n} ${b.n === 1 ? 'produto' : 'produtos'}</span></a></li>`)}</ul></div>` });
 }
 
 export function familiesPage() {
@@ -422,7 +429,7 @@ ${p.description && html`<section class="desc"><h2>Sobre o produto</h2>${p.descri
 ${reviews.length > 0 && html`<section class="reviews" id="avaliacoes"><h2>Avaliações</h2><ul>${reviews.map((r) => html`<li><span class="stars"><i aria-label="Nota ${r.rating} de 5">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</i></span>${r.text && html`<p>${r.text}</p>`}<small>${r.name}, compra verificada em ${new Date(r.created).toLocaleDateString('pt-BR')}</small></li>`)}</ul></section>`}
 ${related.length > 0 && html`<section class="shelf"><div class="shelf-h"><h2>Veja também</h2><a href="/c/${p.category_slug}">Ver todos</a></div>${grid(related)}</section>`}
 </div>
-${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`<small>A partir de</small>`}<strong>${brl(p.price)}</strong>${installmentText(p.price) && html`<small>${installmentText(p.price)}</small>`}</span><button class="btn gold" data-buybar>Comprar agora</button></div>`}` });
+${p.stock > 0 && html`<div class="buybar"><span>${p.price_max > p.price && html`<small>A partir de</small>`}<strong>${brl(p.price)}</strong>${cardTerms(p.price) && html`<small class="bar-pay">${cardTerms(p.price)}</small>`}</span><button class="btn gold" data-buybar>Comprar agora</button></div>`}` });
 }
 
 // ---------- Carrinho, finalização e favoritos ----------
