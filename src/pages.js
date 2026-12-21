@@ -360,7 +360,7 @@ export function brandsPage() {
   const list = brands();
   return layout({ title: 'Marcas', path: '/marcas', current: '/marcas', description: `Todas as marcas de perfume da ${settings().store_name}.`, body: html`<div class="wrap list">
 <div class="list-h"><h1>Marcas</h1><p>${list.length} ${list.length === 1 ? 'marca' : 'marcas'}</p></div>
-<ul class="index">${list.map((b) => html`<li><a href="/marca/${slugify(b.name)}"><b>${b.name}</b><span>${b.n} ${b.n === 1 ? 'produto' : 'produtos'}</span></a></li>`)}</ul></div>` });
+<ul class="index brands">${list.map((b) => html`<li><a href="/marca/${slugify(b.name)}"><b>${b.name}</b><span>${b.n} ${b.n === 1 ? 'produto' : 'produtos'}</span></a></li>`)}</ul></div>` });
 }
 
 export function familiesPage() {
