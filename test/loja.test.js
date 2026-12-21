@@ -198,6 +198,8 @@ test('faixa de promoções: escolhida no painel, no topo da página inicial, e v
   const home = async () => (await demo.call('/')).data;
   assert.ok(!(await home()).includes('class="promo"'), 'sem perfume escolhido, não há faixa');
   assert.match(await home(), /<h2>Ofertas<\/h2>/, 'e fica a prateleira Ofertas de antes');
+  const empty = (await demo.call('/promocoes')).data;
+  assert.ok(!empty.includes('Nenhum perfume encontrado') && /href="\/p\//.test(empty), 'sem escolhidos, /promocoes mostra as ofertas');
   const cat = (await demo.call('/api/admin/produtos')).data.categories[0].id;
   const made = await demo.call('/api/admin/produtos', 'POST', { name: 'Perfume Promo', brand: 'Marca Promo', category_id: cat, price: 10000, active: true, images: [], variants: [{ label: '100 ml', stock: 7 }] });
   const id = made.data.id;

@@ -336,7 +336,12 @@ ${pages > 1 && html`<nav class="pages" aria-label="Páginas">${page > 1 && html`
 export function presetListing(url) {
   const path = url.pathname;
   const name = settings().store_name;
-  if (path === '/promocoes') return listing({ url, preset: { title: settings().promo_title || 'Promoções da semana', promo: true, sort: 'promo', description: `Perfumes originais em promoção na ${name}.` } });
+  if (path === '/promocoes') {
+    const preset = { title: settings().promo_title || 'Promoções da semana', description: `Perfumes originais em promoção na ${name}.` };
+    // Sem perfume escolhido no painel, a página mostra as ofertas (como a home), e não "Nenhum perfume encontrado".
+    if (!listProducts({ promo: true, limit: 0 }).total) return listing({ url, offer: true, preset });
+    return listing({ url, preset: { ...preset, promo: true, sort: 'promo' } });
+  }
   if (path === '/mais-vendidos') return listing({ url, preset: { title: 'Mais vendidos', sort: 'vendidos', description: `Os perfumes mais vendidos da ${name}.` } });
   const g = path.match(/^\/(masculinos|femininos)$/);
   if (g) {
