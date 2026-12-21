@@ -913,6 +913,10 @@ test('filtros: ordem Para quem, Marca, Preço, Família, Tamanho; os 3 primeiros
   assert.ok(order.every((n) => n > 0), 'todas as seções aparecem');
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'na ordem combinada');
   assert.equal((page.match(/data-wide/g) ?? []).length, 3, 'só Para quem, Marca e Preço abrem sozinhos no computador');
+  // Marca tem muitas opções: ganha o campo "Buscar marca", que não vai para o endereço (sem name).
+  assert.match(page, /<summary>Marca<\/summary><input type="search" class="ffind" data-ffind placeholder="Buscar marca"/);
+  assert.ok(!/data-ffind[^>]* name=/.test(page));
+  assert.ok(!page.includes('placeholder="Buscar para quem"'), 'listas curtas ficam sem o campo');
 });
 
 test('vitrine: busca acha o perfume mesmo com erro de digitação', async () => {

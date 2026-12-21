@@ -286,7 +286,9 @@ export function listing({ url, category, offer, preset = {} }) {
     const opts = options.map(([v, t]) => [v, t, count({ [key]: multi ? [v] : v })]).filter(([v, , n]) => n > 0 || on(v));
     if (!opts.length) return '';
     const chosen = opts.filter(([v]) => on(v)).map(([, t]) => t).join(', ');
-    return html`<details class="fsec" ${chosen && raw('open')} ${wide && raw('data-wide')}><summary>${label}${chosen && html`<small>${chosen}</small>`}</summary><div class="opts">
+    // Lista longa (mais de 12 marcas, por exemplo) ganha um campo para achar a opção digitando.
+    const find = multi && opts.length > 12;
+    return html`<details class="fsec" ${chosen && raw('open')} ${wide && raw('data-wide')}><summary>${label}${chosen && html`<small>${chosen}</small>`}</summary>${find && html`<input type="search" class="ffind" data-ffind placeholder="Buscar ${label.toLowerCase()}" aria-label="Buscar ${label.toLowerCase()}" autocomplete="off">`}<div class="opts">
       ${!multi && html`<label class="opt"><input type="radio" name="${name}" value="" ${!value && raw('checked')}><span>${all}</span></label>`}
       ${opts.map(([v, t, n]) => html`<label class="opt"><input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${v}" ${on(v) && raw('checked')}><span>${t}</span><small>${n}</small></label>`)}
     </div></details>`;

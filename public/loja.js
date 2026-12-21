@@ -152,6 +152,16 @@ if (filters) {
     if (phone.matches && e.target.closest('.fsheet')) { recount(); return; }
     if (e.target.matches('select, [type=checkbox], [type=radio]')) filters.requestSubmit();
   });
+  // Campo "Buscar marca": esconde as opções que não combinam com o que foi digitado (sem acento e sem maiúscula).
+  const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  $$('[data-ffind]', filters).forEach((find) => {
+    const opts = $$('.opt', find.nextElementSibling);
+    find.addEventListener('input', () => {
+      const q = plain(find.value.trim());
+      opts.forEach((o) => { o.hidden = Boolean(q) && !plain(o.textContent).includes(q) && !$('input', o).checked; });
+    });
+    find.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+  });
   filters.addEventListener('submit', () => $$('input, select', filters).forEach((i) => { if (!i.value) i.disabled = true; }));
   addEventListener('pageshow', () => $$('input, select', filters).forEach((i) => { i.disabled = false; }));
 }
