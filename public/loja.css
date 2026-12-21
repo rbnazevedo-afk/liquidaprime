@@ -489,3 +489,10 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
 .opt[hidden] { display: none; }
 .ffind { width: 100%; min-height: 2.75rem; margin-bottom: .5rem; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 4px; font-size: 1rem; }
 .buybar .bar-pay { display: block; margin-top: .25rem; color: var(--green); font-weight: 700; }
+@media (max-width: 900px) {
+  /* Aviso "Produto no carrinho" vira uma barra no pé da tela, em vez de uma caixa no meio do texto. */
+  .toast { left: 0; right: 0; bottom: 0; max-width: none; border-radius: 0; border-width: 1px 0 0; transform: translateY(110%); display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1rem; }
+  .toast.on { transform: none; }
+  .toast a { display: inline-block; padding-block: .75rem; margin-block: -.75rem; }
+  body:has(.buybar.on) .toast { bottom: 4.25rem; }
+}
