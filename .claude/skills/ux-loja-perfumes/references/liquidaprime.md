@@ -105,3 +105,17 @@ rolagem no computador.
 Ficaram para a próxima: aviso "Produto no carrinho" cobre texto no meio da tela; "Ver todos", migalhas e
 "Como funciona" com toque menor que 44 px (R2); prateleiras com 3 perfumes deixam buraco na grade;
 no celular a foto ocupa quase toda a 1ª tela do produto.
+
+**Rodada 5 (21/12/2026), auditoria no site no ar (o site agora abre de dentro da nuvem; não precisa do Chrome):**
+1. Sugestões da busca no celular na largura da tela (antes espremidas na largura do campo, nome em 3–4 linhas e preço cortado).
+2. Campo "Buscar marca" dentro do filtro Marca quando há mais de 12 opções (eram 61 marcas para rolar). Sem `name`: não vai para o endereço.
+3. Produto no celular: a barra fixa (preço, preço no Pix, "Comprar agora") aparece já ao abrir, sempre que os botões de compra estão fora da tela. Sem tamanho escolhido, a compra pede o tamanho e rola até ele.
+4. Aviso "Produto no carrinho" no celular vira barra no pé da tela (antes caixa no meio do texto).
+5. Toque de 44 px em "Ver todos", migalhas, "Como funciona" e "Remover" (área maior, desenho igual).
+6. Página Marcas no celular em 2 colunas.
+7. `/promocoes` sem perfume escolhido mostra as ofertas (antes "Nenhum perfume encontrado").
+
+Visto e ok: sem rolagem lateral nas 5 larguras, um h1 por página, fotos com tamanho, home com 4 prateleiras sem
+repetir, busca tolerante ("latafa" acha 23), filtros com "Ver X produtos", volta da lista no mesmo ponto.
+Fora de UX (avisar o Ruben): buscas por perfumes famosos que a loja não tem ("Dior Sauvage", "212", "One Million") dão zero.
+Ficou para depois: prateleiras com 3 perfumes deixam buraco na grade (não aconteceu no catálogo atual).
