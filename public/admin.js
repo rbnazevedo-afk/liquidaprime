@@ -106,7 +106,8 @@ async function overview(main) {
   <section class="backup"><h2>Homologação PagBank</h2>
   <p><b>Situação no PagBank:</b> ${esc({ liberado: 'conta liberada para vender', bloqueado: 'aguardando a liberação (homologação) do PagBank', token_invalido: 'o PagBank recusou o token: gere outro e troque na Railway', sem_token: 'falta PAGBANK_TOKEN na Railway', sem_resposta: 'o PagBank não respondeu agora; tente mais tarde' }[r.pagbank_access] ?? r.pagbank_access)}.</p>
   <p>${r.homolog_ready ? 'Faz um Pix e um cartão de teste no ambiente de testes do PagBank e baixa o arquivo para anexar no formulário de homologação. Nada é cobrado.' : 'Para liberar o botão, coloque o token de testes do PagBank (portaldev.pagbank.com.br, aba Tokens) na variável PAGBANK_SANDBOX_TOKEN da Railway.'}</p>
-  ${r.homolog_ready ? '<button class="btn" data-homolog>Gerar arquivo para homologação</button>' : ''}</section>`;
+  ${r.homolog_ready ? '<button class="btn" data-homolog>Gerar arquivo para homologação</button>' : ''}
+  ${r.prodlog_ready && r.pagbank_access !== 'liberado' ? '<p>Para o suporte do PagBank: tenta um Pix e um cartão com o token real e baixa o pedido e a resposta de erro, com data e hora. O token não aparece e nada é cobrado.</p><button class="btn" data-prodlog>Gerar evidência do erro em produção</button>' : ''}</section>`;
   main.addEventListener('click', guard(async (e) => {
     const d = e.target.closest('button')?.dataset ?? {};
     if (d.go) go(d.go, d.arg);
@@ -114,6 +115,7 @@ async function overview(main) {
     if (d.ok) { await api(`pedidos/${d.ok}/ok`, 'POST', {}); go('resumo'); }
     if ('backup' in d) await downloadBackup(e.target.closest('button'));
     if ('outAll' in d && confirm('Sair do painel em todos os aparelhos, inclusive neste?')) { await api('sair-de-todos', 'POST', {}); login(); }
+    if ('prodlog' in d) await downloadFile(e.target.closest('button'), '/api/admin/homologacao?ambiente=producao', 'Gerar evidência do erro em produção', 'Arquivo baixado. Envie para o PagBank no chamado.');
     if ('homolog' in d) await downloadFile(e.target.closest('button'), '/api/admin/homologacao', 'Gerar arquivo para homologação', 'Arquivo baixado. Anexe no formulário de homologação do PagBank.');
   }));
 }
