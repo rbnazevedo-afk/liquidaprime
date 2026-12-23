@@ -535,6 +535,24 @@ test('arquivo de homologação: Pix e cartão no sandbox, sem mostrar o token', 
   assert.equal((await shop.call('/api/admin/homologacao')).status, 401);
 });
 
+test('evidência de produção: mostra o erro do PagBank com o token real, sem expor o token', async () => {
+  pb.blocked = true;
+  const shop = await startShop({ PAGBANK_TOKEN: TOKEN, PAGBANK_API_URL: pb.url, BASE_URL: 'https://loja.example' });
+  await shop.call('/api/admin/criar', 'POST', { code: shop.code, password: PASSWORD });
+  assert.equal((await shop.call('/api/admin/resumo')).data.prodlog_ready, true);
+  assert.equal((await shop.call('/api/admin/homologacao')).status, 400, 'sem sandbox o arquivo de homologação segue bloqueado');
+  const r = await shop.call('/api/admin/homologacao?ambiente=producao');
+  pb.blocked = false;
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-disposition'), /evidencia-producao-pagbank-.*\.json/);
+  assert.ok(!r.raw.toString().includes(TOKEN), 'o token nunca vai no arquivo');
+  assert.equal(pb.auth.at(-1), `Bearer ${TOKEN}`);
+  assert.equal(r.data.ambiente, 'producao');
+  assert.deepEqual(r.data.chamadas.map((c) => `${c.request.method} ${new URL(c.request.url).pathname} ${c.response.status}`),
+    ['POST /orders 403', 'POST /checkouts 403']);
+  assert.ok(r.data.chamadas.every((c) => c.response.date && c.response.headers));
+});
+
 test('simulação de pagamento não existe com o PagBank ligado', async () => {
   const token = 'a'.repeat(32);
   assert.equal((await live.call(`/api/pedido/${token}/simular`, 'POST', {})).status, 403);

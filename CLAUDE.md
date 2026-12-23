@@ -50,7 +50,7 @@ e aqui fica só a referência.
 | `src/orders.js` | Carrinho, frete, cupons, pedidos, estoque, expiração |
 | `src/email.js` | E-mails ao cliente pelo Brevo: pedido pago (cópia para a loja) e pedido enviado, uma vez só (`orders.emailed`) |
 | `src/frete.js` | Cotação no SuperFrete (PAC, SEDEX, Mini Envios), peso = ml, caixa ou envelope |
-| `src/homologacao.js` | Arquivo para homologação do PagBank: Pix e Checkout no sandbox (`PAGBANK_SANDBOX_TOKEN`), pedidos e respostas sem token, baixado no Resumo do painel |
+| `src/homologacao.js` | Arquivo para homologação do PagBank: Pix e Checkout no sandbox (`PAGBANK_SANDBOX_TOKEN`), pedidos e respostas sem token, baixado no Resumo do painel; com `?ambiente=producao`, as mesmas chamadas com o token real (evidência do erro para o suporte) |
 | `src/payments.js` | PagBank: Pix direto (QR na loja) e cartão via Checkout PagBank, assinatura do aviso |
 | `src/admin.js` | Painel: login, produtos, fotos, pedidos, cupons, configurações |
 | `src/db.js` | SQLite (`node:sqlite`): tabelas, configurações padrão, carga do catálogo inicial |
