@@ -7,7 +7,7 @@ import { UserError, rateLimit, digits, normalize } from './util.js';
 import { STATUS, itemsOf, cancelOrder, markPaid, syncOrder } from './orders.js';
 import { paymentsReady, pagbankAccess, PRODUCTION, BASE_URL } from './payments.js';
 import { freteReady, freteToken } from './frete.js';
-import { notifyOrder, emailReady } from './email.js';
+import { notifyOrder, resendOrder, emailReady } from './email.js';
 import { backupZip } from './backup.js';
 import { homologReady, productionLogReady, homologationLog } from './homologacao.js';
 
@@ -503,7 +503,7 @@ export const adminRoutes = [
     return db.prepare(`SELECT * FROM orders WHERE qa = 0 AND (? = '' OR status = ?) AND (code LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!') ORDER BY id DESC LIMIT 200`)
       .all(status, status, q, q, q).map(orderView);
   }],
-  ['POST', /^\/api\/admin\/pedidos\/(\d+)\/(enviar|entregar|cancelar|conferir|aprovar|ok)$/, async ({ params, body }) => {
+  ['POST', /^\/api\/admin\/pedidos\/(\d+)\/(enviar|entregar|cancelar|conferir|aprovar|ok|reenviar)$/, async ({ params, body }) => {
     const o = orderOr404(params[0]);
     const need = (...st) => { if (!st.includes(o.status)) throw new UserError(`Este pedido está como "${STATUS[o.status]}". Atualize a página.`, 409); };
     switch (params[1]) {
@@ -512,6 +512,15 @@ export const adminRoutes = [
       case 'cancelar': need('pendente'); cancelOrder(o.id); break;
       case 'aprovar': need('pendente', 'cancelado'); markPaid(o.id); break;
       case 'ok': run("UPDATE orders SET alert = '' WHERE id = ?", o.id); break;
+      case 'reenviar': {
+        need('pago', 'enviado', 'entregue');
+        if (!emailReady) throw new UserError('O e-mail automático ainda não está ligado (falta a chave do Brevo).');
+        const email = str(body.email, 120).toLowerCase() || o.email;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError('Confira o e-mail: ele parece incompleto.');
+        run("UPDATE orders SET email = ?, alert = '' WHERE id = ?", email, o.id);
+        if (!await resendOrder(o.id)) throw new UserError('O e-mail não saiu. Confira o endereço e tente de novo, ou avise pelo WhatsApp.', 502);
+        break;
+      }
       case 'conferir':
         if (!paymentsReady) throw new UserError('O PagBank ainda não está conectado.');
         try { await syncOrder(o); } catch (e) { console.error('[conferir]', e.message); throw new UserError('O PagBank não respondeu. Tente de novo em instantes.', 502); }
