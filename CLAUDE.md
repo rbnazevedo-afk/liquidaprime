@@ -111,7 +111,7 @@ e aqui fica só a referência.
   `ADMIN_2FA_OFF=1` na Railway), registro de acessos (`admin_log`, últimos 500, no Resumo) e "Sair de todos os aparelhos".
 - **QA diário:** pedido com e-mail `qa@liquidaprime.com.br` (`QA_EMAIL` em `orders.js`, coluna `orders.qa`) é do robô:
   some do painel e do resumo, vence em 2 minutos (sem a folga de 10) e devolve o estoque. Se for pago, volta a aparecer.
-- **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck). `GET /saude/pagbank` diz só `liberado` ou `bloqueado` (o motivo, como `bloqueado` ou `token_invalido`, fica no Resumo do painel, com login), tentando criar um pedido vazio (o PagBank recusa; não cria nem cobra); guardado 10 min.
+- **Saúde:** `GET /saude` responde `{"ok":true}` (usado como healthcheck). `GET /saude/pagbank` diz só `liberado` ou `bloqueado` (o motivo, como `bloqueado` ou `token_invalido`, fica no Resumo do painel, com login), tentando criar um pedido vazio (o PagBank recusa; não cria nem cobra); guardado 10 min. `GET /saude/email` diz `ligado`, `desligado`, `bloqueado` ou `sem_resposta` consultando os eventos do Brevo (não envia nada); o motivo, o último erro de envio e os últimos e-mails do Brevo ficam no Resumo do painel.
 - **E-mail (desde 17/12/2026):** Brevo (`BREVO_API_KEY`, remetente `EMAIL_FROM`), sai quando o pedido vira pago (assunto "Pagamento aprovado: pedido LP-...") e quando é marcado como enviado. A cópia para a loja sai mesmo se a do cliente falhar. Falha vira alerta no painel, e o pedido tem "Reenviar e-mail" (corrige o e-mail do cliente e manda de novo só para ele). WhatsApp não é automático (API paga): só botão wa.me com o número do pedido.
 - Limites atuais (sem nota fiscal, sem conta de cliente): ver `LEIA-ME.md`.
 

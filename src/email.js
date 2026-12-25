@@ -10,6 +10,36 @@ const API = process.env.BREVO_API_URL || 'https://api.brevo.com/v3';
 const FROM = process.env.EMAIL_FROM || 'pedidos@liquidaprime.com.br';
 export const emailReady = Boolean(KEY);
 
+// Último erro do Brevo (aparece no Resumo do painel, com login).
+export let lastEmailError = null;
+let accessCache = { at: 0, value: null };
+
+// O Brevo aceita a chave daqui? Consulta os eventos recentes de e-mail transacional (não envia nada).
+// Guardado 10 min. Devolve { state: 'ligado' | 'desligado' | 'bloqueado' | 'sem_resposta', reason, events }.
+export async function emailAccess({ fresh = false } = {}) {
+  if (!KEY) return { state: 'desligado', reason: 'falta BREVO_API_KEY', events: [] };
+  if (!fresh && Date.now() - accessCache.at < 10 * 60_000 && accessCache.value) return accessCache.value;
+  let value;
+  try {
+    const res = await fetch(`${API}/smtp/statistics/events?limit=15&sort=desc`, {
+      headers: { 'api-key': KEY, Accept: 'application/json' }, signal: AbortSignal.timeout(10_000),
+    });
+    const body = await res.text();
+    if (res.ok) {
+      const events = (JSON.parse(body || '{}').events ?? []).slice(0, 15).map((e) => ({
+        date: String(e.date ?? ''), event: String(e.event ?? ''), email: String(e.email ?? ''), subject: String(e.subject ?? '').slice(0, 120), reason: String(e.reason ?? '').slice(0, 200),
+      }));
+      value = { state: 'ligado', reason: '', events };
+    } else {
+      value = { state: res.status >= 500 ? 'sem_resposta' : 'bloqueado', reason: `Brevo respondeu ${res.status}: ${body.slice(0, 300)}`, events: [] };
+    }
+  } catch (e) {
+    value = { state: 'sem_resposta', reason: e.message, events: [] };
+  }
+  accessCache = { at: Date.now(), value };
+  return value;
+}
+
 export async function sendEmail({ to, name, subject, htmlBody, text, replyTo }) {
   if (!KEY) {
     console.log(`[e-mail] (desligado, falta BREVO_API_KEY) para ${to}: ${subject}`);
@@ -26,7 +56,12 @@ export async function sendEmail({ to, name, subject, htmlBody, text, replyTo }) 
     }),
     signal: AbortSignal.timeout(15_000),
   });
-  if (!res.ok) throw new Error(`Brevo respondeu ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) {
+    const err = new Error(`Brevo respondeu ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    lastEmailError = { at: Date.now(), subject, message: err.message };
+    accessCache = { at: 0, value: null };
+    throw err;
+  }
   return true;
 }
 

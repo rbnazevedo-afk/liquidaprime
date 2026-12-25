@@ -103,6 +103,11 @@ async function overview(main) {
   <p>${r.last_backup ? `Última cópia baixada em ${esc(date(r.last_backup))}.` : 'Nenhuma cópia baixada ainda.'}${!r.last_backup || Date.now() - r.last_backup > 7 * 86_400_000 ? ' <b>Baixe uma agora.</b>' : ''}
   <small class="hint">Um arquivo .zip com produtos, pedidos, clientes, cupons, configurações e fotos. Baixe uma vez por semana e guarde no computador, em lugar seguro.</small></p>
   <button class="btn main" data-backup>Baixar cópia de segurança</button></section>
+  <section class="backup"><h2>E-mail dos pedidos</h2>
+  ${r.email_access ? `<p><b>E-mail automático (Brevo):</b> ${esc({ ligado: 'ligado, o Brevo aceita a chave', desligado: 'desligado: falta BREVO_API_KEY na Railway', bloqueado: 'o Brevo recusou a chave', sem_resposta: 'o Brevo não respondeu agora' }[r.email_access.state] ?? r.email_access.state)}.${r.email_access.reason ? ` <small class="hint">${esc(r.email_access.reason)}</small>` : ''}</p>` : ''}
+  ${r.email_error ? `<p class="hint">Último erro de envio (${date(r.email_error.at)}): ${esc(r.email_error.message)}</p>` : ''}
+  ${r.email_access?.events?.length ? `<details><summary>Últimos e-mails no Brevo</summary><ul>${r.email_access.events.map((e) => `<li>${esc(e.date.slice(0, 16).replace('T', ' '))}: ${esc(e.event)}, ${esc(e.email)}${e.subject ? `, "${esc(e.subject)}"` : ''}${e.reason ? ` <small class="hint">${esc(e.reason)}</small>` : ''}</li>`).join('')}</ul></details>` : ''}
+  </section>
   <section class="backup"><h2>Homologação PagBank</h2>
   <p><b>Situação no PagBank:</b> ${esc({ liberado: 'conta liberada para vender', bloqueado: 'aguardando a liberação (homologação) do PagBank', token_invalido: 'o PagBank recusou o token: gere outro e troque na Railway', sem_token: 'falta PAGBANK_TOKEN na Railway', sem_resposta: 'o PagBank não respondeu agora; tente mais tarde' }[r.pagbank_access] ?? r.pagbank_access)}.</p>
   <p>${r.homolog_ready ? 'Faz um Pix e um cartão de teste no ambiente de testes do PagBank e baixa o arquivo para anexar no formulário de homologação. Nada é cobrado.' : 'Para liberar o botão, coloque o token de testes do PagBank (portaldev.pagbank.com.br, aba Tokens) na variável PAGBANK_SANDBOX_TOKEN da Railway.'}</p>

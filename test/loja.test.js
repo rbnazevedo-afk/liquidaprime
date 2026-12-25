@@ -794,6 +794,11 @@ test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, um
   let down = false;
   const brevo = createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
+    if (req.method === 'GET') {
+      if (down) { res.writeHead(401); return res.end('{"code":"unauthorized","message":"unrecognised IP address"}'); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ events: [{ date: '2026-12-25T09:08:00Z', event: 'delivered', email: 'maria@example.com', subject: 'Pagamento aprovado: pedido LP-X' }] }));
+    }
     if (down || raw.includes('"email":"falha@')) { res.writeHead(400); return res.end('{"message":"invalid"}'); }
     mails.push({ path: req.url, key: req.headers['api-key'], body: JSON.parse(raw) });
     res.writeHead(201, { 'Content-Type': 'application/json' }); res.end('{"messageId":"x"}');
@@ -852,6 +857,10 @@ test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, um
     assert.equal(mails[4].body.to[0].email, 'certo@example.com');
     assert.match(mails[4].body.subject, /^Pagamento aprovado: pedido /);
 
+    assert.equal((await shop.call('/saude/email')).data.email, 'ligado');
+    let resumo = (await shop.call('/api/admin/resumo')).data;
+    assert.equal(resumo.email_access.state, 'ligado');
+    assert.equal(resumo.email_access.events[0].event, 'delivered');
     // Se o Brevo falhar, a loja segue e o painel avisa.
     down = true;
     const r2 = (await shop.call('/api/pedidos', 'POST', { ...customer, method: 'pix', items: [{ v: v.id, q: 1 }] })).data;
@@ -859,6 +868,13 @@ test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, um
     let alert = '';
     for (let i = 0; i < 50 && !alert; i++) { await new Promise((r) => setTimeout(r, 20)); alert = (await shop.call('/api/admin/pedidos')).data[0].alert; }
     assert.match(alert, /WhatsApp/);
+    // O Resumo do painel mostra por que o Brevo recusou; a página pública só diz bloqueado.
+    resumo = (await shop.call('/api/admin/resumo')).data;
+    assert.equal(resumo.email_access.state, 'bloqueado');
+    assert.match(resumo.email_access.reason, /unrecognised IP/);
+    assert.match(resumo.email_error.message, /Brevo respondeu/);
+    const pub = (await shop.call('/saude/email')).data;
+    assert.deepEqual(pub, { email: 'bloqueado' });
   } finally {
     brevo.close();
   }

@@ -4,6 +4,7 @@ import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { join, extname } from 'node:path';
 import { all, get, run, settings, categories, listProducts, productBy, brands, families, endPromos, UPLOAD_DIR } from './db.js';
 import { checkEmail } from './email-valido.js';
+import { emailAccess } from './email.js';
 import { UserError, rateLimit, normalize, slugify } from './util.js';
 import * as pages from './pages.js';
 import { quote, createOrder, shippingFor, orderByToken, itemsOf, markPaid, syncOrder, paymentNotice, expireOrders } from './orders.js';
@@ -179,6 +180,7 @@ async function handle(req, res) {
   if (path === '/saude') { get('SELECT 1 AS ok'); return json(res, { ok: true }); }
   // Se o PagBank já liberou a conta para vender (sem cobrar nada). Usado para acompanhar a homologação.
   // Aberto a todos, diz só "liberado" ou "bloqueado"; o motivo (bloqueado, token inválido...) fica no Resumo do painel.
+  if (path === '/saude/email') return json(res, { email: (await emailAccess()).state });
   if (path === '/saude/pagbank') return json(res, { pagbank: (await pagbankAccess()) === 'liberado' ? 'liberado' : 'bloqueado' });
   // Um endereço só: www, sem www e o endereço da hospedagem levam ao domínio oficial.
   const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '');

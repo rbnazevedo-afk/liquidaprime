@@ -7,7 +7,7 @@ import { UserError, rateLimit, digits, normalize } from './util.js';
 import { STATUS, itemsOf, cancelOrder, markPaid, syncOrder } from './orders.js';
 import { paymentsReady, pagbankAccess, PRODUCTION, BASE_URL } from './payments.js';
 import { freteReady, freteToken } from './frete.js';
-import { notifyOrder, resendOrder, emailReady } from './email.js';
+import { notifyOrder, resendOrder, emailReady, emailAccess, lastEmailError } from './email.js';
 import { backupZip } from './backup.js';
 import { homologReady, productionLogReady, homologationLog } from './homologacao.js';
 
@@ -407,7 +407,7 @@ export const adminRoutes = [
     return { ok: true };
   }],
 
-  ['GET', /^\/api\/admin\/resumo$/, async () => ({ ...overview(), pagbank_access: await pagbankAccess() })],
+  ['GET', /^\/api\/admin\/resumo$/, async () => ({ ...overview(), pagbank_access: await pagbankAccess(), email_access: await emailAccess({ fresh: true }), email_error: lastEmailError })],
   // Baixa o .zip com banco e fotos (a resposta sai daqui mesmo, não em JSON).
   ['GET', /^\/api\/admin\/backup$/, async (ctx) => {
     const { res } = ctx;
