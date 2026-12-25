@@ -985,6 +985,13 @@ test('checkout: CEP primeiro, endereço para conferir e complemento atrás de li
   for (const n of ['name', 'email', 'phone', 'cpf', 'cep', 'street', 'number', 'complement', 'district', 'city']) assert.ok(at(n) > 0, `campo ${n} continua no formulário`);
 });
 
+test('checkout: etapa de conferência com alerta antes de pagar', async () => {
+  const shop = await startShop();
+  const page = (await shop.call('/checkout')).data;
+  assert.match(page, /data-review hidden>\s*<div class="alerta" role="note"><b>Confira tudo antes de pagar<\/b>/);
+  assert.match(page, /type="submit">Conferir meus dados<\/button>/, 'o primeiro botão leva à conferência, não ao pagamento');
+});
+
 test('vitrine: textos curtos no tom das redes', async () => {
   const shop = await startShop();
   const home = (await shop.call('/')).data;
