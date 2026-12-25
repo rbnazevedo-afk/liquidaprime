@@ -143,6 +143,13 @@ test('páginas públicas abrem e o nome do produto é escapado', async () => {
   assert.ok(!data.includes('<b>X</b>'));
 });
 
+test('topo tem "Meus pedidos" ao lado do carrinho, também no celular', async () => {
+  const { data } = await demo.call('/');
+  const nav = data.match(/<nav class="actions"[\s\S]*?<\/nav>/)[0];
+  assert.match(nav, /<a href="\/rastrear"><svg[\s\S]*?<span>Meus pedidos<\/span><\/a>/);
+  assert.ok(!/href="\/rastrear"\]\s*\{\s*display:\s*none/.test(data), 'o CSS não pode esconder o ícone');
+});
+
 test('vitrine rápida no celular: CSS no HTML liberado pela CSP, fontes próprias, texto comprimido e cache longo', async () => {
   const { data, headers } = await demo.call('/', 'GET', undefined, { 'accept-encoding': 'br, gzip' });
   assert.equal(headers.get('content-encoding'), 'br');

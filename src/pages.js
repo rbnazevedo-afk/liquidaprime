@@ -13,7 +13,7 @@ const I = {
   search: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/>',
   cart: '<path d="M2.500 4H5l2.200 11h11l2.300-8H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/>',
   heart: '<path d="M12 20S3.500 15 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 6-8.500 11-8.500 11Z"/>',
-  truck: '<path d="M2 6h12v10H2zM14 10h4l4 3.500V16h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="17.500" cy="18" r="2"/>',
+  box: '<path d="m12 2.500 8.500 4.500v10L12 21.500 3.500 17V7zM3.500 7l8.500 4.500L20.500 7M12 11.500v10M7.750 4.750l8.500 4.500"/>',
   lock: '<rect x="4.500" y="10.500" width="15" height="10" rx="1.500"/><path d="M8 10.500V7a4 4 0 0 1 8 0v3.500"/>',
   back: '<path d="M4 9h11a5 5 0 0 1 0 10H8"/><path d="m8 5-4 4 4 4"/>',
   seal: '<path d="m12 2.500 2.600 2 3.300-.200.900 3.100 2.700 1.900-1.200 3.100 1.200 3.100-2.700 1.900-.900 3.100-3.300-.200-2.600 2-2.600-2-3.300.200-.900-3.100-2.700-1.900 1.200-3.100-1.200-3.100 2.700-1.900.900-3.100 3.300.200z"/><path d="m8.500 12 2.500 2.500 4.500-5"/>',
@@ -79,7 +79,7 @@ ${!bare && s.announcement && html`<p class="notice">${s.announcement}</p>`}
     <a class="logo" href="/" aria-label="${s.store_name}, página inicial"><img src="${asset('/logo-topo.webp')}" alt="${s.store_name}" width="192" height="192"></a>
     ${!bare && searchForm(q)}
     ${bare ? html`<span class="safe">${icon('lock')} Compra segura</span>` : html`<nav class="actions" aria-label="Sua conta">
-      <a href="/rastrear">${icon('truck')}<span>Meu pedido</span></a>
+      <a href="/rastrear">${icon('box')}<span>Meus pedidos</span></a>
       <a href="/favoritos">${icon('heart')}<span>Favoritos</span></a>
       <a href="/carrinho" class="cart-link">${icon('cart')}<span>Carrinho</span><b class="cart-n" hidden></b></a>
     </nav>`}
