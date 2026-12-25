@@ -451,7 +451,8 @@ export function checkoutPage() {
   <div class="co-main" data-fill>
     <section><h2>Seus dados</h2><div class="fields">
       ${field('name', 'Nome completo', 'required autocomplete="name" maxlength="100"', 'w2')}
-      ${field('email', 'E-mail', 'type="email" required autocomplete="email" maxlength="120"', '', 'para avisos da entrega')}
+      <div>${field('email', 'E-mail', 'type="email" required autocomplete="email" maxlength="120" aria-describedby="email-tip"', '', 'para avisos da entrega')}
+        <div class="tip" id="email-tip" data-email-tip aria-live="polite"></div></div>
       ${field('phone', 'Celular com DDD', 'type="tel" required autocomplete="tel-national" inputmode="tel" maxlength="16" data-mask="phone"', '', 'para avisos da entrega')}
       ${field('cpf', 'CPF', 'required inputmode="numeric" maxlength="14" data-mask="cpf"', '', 'exigido para o pagamento')}
     </div></section>

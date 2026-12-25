@@ -5,6 +5,7 @@ import { UserError, digits, validCPF, ufFromCep, regionOf } from './util.js';
 import { startPayment, fetchPayment, paymentsFor, paymentsReady, PRODUCTION } from './payments.js';
 import { freteOptions } from './frete.js';
 import { notifyOrder } from './email.js';
+import { checkEmail } from './email-valido.js';
 
 export const STATUS = {
   pendente: 'Aguardando pagamento', pago: 'Pagamento aprovado', enviado: 'Enviado',
@@ -108,6 +109,8 @@ export async function createOrder(body) {
   const method = body.method;
   if (method !== 'pix' && method !== 'cartao') throw new UserError('Escolha Pix ou cartão.');
   const c = validateCustomer(body);
+  const mail = await checkEmail(c.email);
+  if (!mail.ok) throw new UserError(mail.error);
 
   // O frete é consultado antes (pode ir ao SuperFrete); o resto é recalculado dentro da transação.
   const shipping = (await quote({ items: body.items, cep: c.cep, coupon: body.coupon, method, ship: body.ship })).shipping;

@@ -448,8 +448,38 @@ if (checkout) {
   form.addEventListener('input', (e) => e.target.removeAttribute('aria-invalid'));
   if (field('cep').value) lookup(); else refresh();
 
+  // E-mail: a loja confere se o endereço existe mesmo (domínio que recebe e-mail) e sugere a correção de erro comum.
+  // Se a consulta falhar, não atrapalha a compra.
+  const tip = $('[data-email-tip]', form);
+  const emailOk = new Set(); // e-mails que a pessoa disse estarem certos
+  const checks = new Map();
+  const mailValue = () => field('email').value.trim().toLowerCase();
+  const checkMail = async () => {
+    const mail = mailValue();
+    if (!checks.has(mail)) checks.set(mail, api('/api/email', { email: mail }).catch(() => { checks.delete(mail); return { ok: true }; }));
+    const r = await checks.get(mail);
+    if (mail !== mailValue()) return checkMail();
+    const doubt = Boolean(r.suggestion) && !emailOk.has(mail);
+    if (!r.ok) field('email').setAttribute('aria-invalid', 'true');
+    tip.innerHTML = r.ok && !doubt ? '' : `<p>${r.ok ? '' : `${esc(r.error)} `}${r.suggestion ? `Você quis dizer <b>${esc(r.suggestion)}</b>?` : ''}</p>${r.suggestion ? `<button type="button" class="link" data-use="${esc(r.suggestion)}">Usar este</button>` : ''}${r.ok ? ' <button type="button" class="link" data-keep>O meu está certo</button>' : ''}`;
+    return r.ok && !doubt ? '' : r.ok ? 'Confira o e-mail antes de continuar.' : r.error;
+  };
+  field('email').addEventListener('input', () => { tip.innerHTML = ''; });
+  field('email').addEventListener('change', () => { if (mailValue()) checkMail(); });
+  tip.addEventListener('click', (e) => {
+    if (e.target.dataset.use) field('email').value = e.target.dataset.use;
+    else if ('keep' in e.target.dataset) emailOk.add(mailValue());
+    else return;
+    tip.innerHTML = '';
+    err.textContent = '';
+    waHide(checkout);
+    field('email').removeAttribute('aria-invalid');
+    field('email').focus();
+  });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (btn.disabled) return;
     err.textContent = '';
     waHide(checkout);
     const bad = $$('input', form).filter((i) => !i.checkValidity());
@@ -471,6 +501,12 @@ if (checkout) {
     }
     if (!quote?.shipping) { fail('Confira o CEP: não conseguimos calcular o frete.'); field('cep').focus(); return; }
     if (!reviewing) {
+      btn.disabled = true;
+      btn.textContent = 'Conferindo o e-mail';
+      const problem = await checkMail();
+      btn.disabled = false;
+      drawStep();
+      if (problem) { fail(problem); field('email').focus(); return; }
       history.pushState({ conferir: 1 }, '');
       setStep(true);
       return;

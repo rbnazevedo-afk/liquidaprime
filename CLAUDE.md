@@ -49,6 +49,7 @@ e aqui fica só a referência.
 | `src/pages.js` | HTML das páginas da vitrine (renderizado no servidor) |
 | `src/orders.js` | Carrinho, frete, cupons, pedidos, estoque, expiração |
 | `src/email.js` | E-mails ao cliente pelo Brevo: pedido pago (cópia para a loja) e pedido enviado, uma vez só (`orders.emailed`) |
+| `src/email-valido.js` | Confere o e-mail na compra: formato, domínio que recebe e-mail (DNS) e sugestão para erro de digitação; consulta que falha não barra a compra |
 | `src/frete.js` | Cotação no SuperFrete (PAC, SEDEX, Mini Envios), peso = ml, caixa ou envelope |
 | `src/homologacao.js` | Arquivo para homologação do PagBank: Pix e Checkout no sandbox (`PAGBANK_SANDBOX_TOKEN`), pedidos e respostas sem token, baixado no Resumo do painel; com `?ambiente=producao`, as mesmas chamadas com o token real (evidência do erro para o suporte) |
 | `src/payments.js` | PagBank: Pix direto (QR na loja) e cartão via Checkout PagBank, assinatura do aviso |
