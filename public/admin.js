@@ -374,6 +374,7 @@ async function orders(main, status = '') {
     ${o.alert ? `<div class="alert do"><span>${esc(o.alert)}</span></div>` : ''}
     <div><h3>Itens</h3><ul>${o.items.map((i) => `<li>${i.qty}x ${esc(i.name)} (${esc(i.label)}), ${brl(i.price * i.qty)}</li>`).join('')}</ul><p class="hint">Produtos ${brl(o.subtotal)}${o.discount ? `, desconto ${brl(o.discount)}` : ''}${o.coupon ? ` (cupom ${esc(o.coupon)})` : ''}, frete ${brl(o.shipping)}${o.shipping_service ? ` (${esc(o.shipping_service)})` : ''}. Pagamento: ${o.method === 'pix' ? 'Pix' : 'cartão'}.</p></div>
     <div><h3>Entrega</h3><p>${esc(o.name)}, CPF ${esc(o.cpf)}<br>${esc(a.street)}, ${esc(a.number)}${a.complement ? `, ${esc(a.complement)}` : ''}<br>${esc(a.district)}, ${esc(a.city)}, ${esc(a.uf)}, CEP ${esc(a.cep)}<br>${esc(o.email)}</p>${o.tracking ? `<p>Rastreio: ${esc(o.tracking)}</p>` : ''}</div>
+    ${['pago', 'enviado', 'entregue'].includes(o.status) ? `<div class="do"><input name="email" type="email" value="${esc(o.email)}" aria-label="E-mail do cliente" maxlength="120"><button class="btn" data-do="reenviar" data-ask="Mandar de novo o e-mail do pedido para este endereço?">Reenviar e-mail</button><span class="hint">${o.emailed.includes('pago;') ? 'Confirmação já enviada uma vez. Corrija o e-mail se o cliente não recebeu.' : 'A confirmação ainda não foi enviada.'}</span></div>` : ''}
     <div class="do">${actions}<a class="btn" target="_blank" rel="noopener" href="${esc(wa(`Olá, ${first}! Sobre o seu pedido ${o.code}:`))}">WhatsApp do cliente</a><a href="${esc(o.link)}" target="_blank">Ver como o cliente</a></div></div></details>`;
   };
   const list = $('[data-list]', main);
@@ -390,9 +391,9 @@ async function orders(main, status = '') {
     const box = e.target.closest('.order');
     e.target.disabled = true;
     try {
-      const o = await api(`pedidos/${box.dataset.id}/${d.do}`, 'POST', { tracking: $('[name=tracking]', box)?.value });
+      const o = await api(`pedidos/${box.dataset.id}/${d.do}`, 'POST', { tracking: $('[name=tracking]', box)?.value, email: $('[name=email]', box)?.value });
       box.outerHTML = one(o, true);
-      toast(d.do === 'conferir' && o.status === 'pendente' ? 'O PagBank ainda não confirmou este pagamento.' : 'Pedido atualizado.');
+      toast(d.do === 'conferir' && o.status === 'pendente' ? 'O PagBank ainda não confirmou este pagamento.' : d.do === 'reenviar' ? `E-mail enviado para ${o.email}.` : 'Pedido atualizado.');
     } finally { e.target.disabled = false; }
   }));
   await load();

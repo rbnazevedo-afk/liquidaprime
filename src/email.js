@@ -44,7 +44,7 @@ function layout(o, title, intro, extra = '') {
 <div style="background:#fff;border-radius:8px;padding:24px">
 <h1 style="font-size:20px;margin:0 0 8px">${title}</h1>
 <p style="margin:0 0 16px">Olá, ${o.name.split(' ')[0]}! ${intro}</p>
-<p style="margin:0 0 16px">Pedido <b>${o.code}</b></p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#f6f4f0;border-radius:6px;font-size:15px">Número do pedido: <b style="font-size:18px;letter-spacing:1px">${o.code}</b><br><span style="color:#777;font-size:13px">Guarde este número para acompanhar ou falar com a loja.</span></p>
 ${raw(extra)}
 <table style="width:100%;border-collapse:collapse;font-size:14px">${items.map((i) => html`<tr><td style="${td}">${i.name}<br><span style="color:#777">${i.label}, ${i.qty} ${i.qty === 1 ? 'unidade' : 'unidades'}</span></td><td style="${td};text-align:right;white-space:nowrap">${brl(i.price * i.qty)}</td></tr>`)}
 <tr><td style="padding:6px 0">Produtos</td><td style="text-align:right">${brl(o.subtotal)}</td></tr>
@@ -66,9 +66,9 @@ const plain = (o, lines) => [
 
 const MESSAGES = {
   pago: (o) => ({
-    subject: `Pedido ${o.code} confirmado`,
+    subject: `Pagamento aprovado: pedido ${o.code}`,
     htmlBody: layout(o, 'Pagamento aprovado!', `Recebemos o pagamento do seu pedido. Agora vamos separar e enviar em até ${o.shipping_days} dias úteis.`),
-    text: plain(o, ['Recebemos o pagamento do seu pedido.', `Agora vamos separar e enviar em até ${o.shipping_days} dias úteis.`]),
+    text: plain(o, [`Recebemos o pagamento do seu pedido ${o.code}.`, `Agora vamos separar e enviar em até ${o.shipping_days} dias úteis.`]),
   }),
   enviado: (o) => ({
     subject: `Pedido ${o.code} enviado`,
@@ -78,25 +78,54 @@ const MESSAGES = {
   }),
 };
 
+const ALERTS = {
+  pago: 'O e-mail de confirmação não saiu. Confira o e-mail do cliente e use "Reenviar e-mail", ou avise pelo WhatsApp.',
+  enviado: 'O e-mail de envio não saiu. Confira o e-mail do cliente e use "Reenviar e-mail", ou mande o rastreio pelo WhatsApp.',
+};
+const addAlert = (id, note) => run(`UPDATE orders SET alert = CASE WHEN alert = '' THEN ? WHEN instr(alert, ?) > 0 THEN alert ELSE alert || ' ' || ? END WHERE id = ?`, note, note, note, id);
+
+async function deliver(orderId, kind, { storeCopy = true } = {}) {
+  const o = get(`SELECT o.*, (SELECT json_group_array(json_object('name', name, 'label', label, 'qty', qty, 'price', price))
+    FROM order_items WHERE order_id = o.id) AS items_json FROM orders o WHERE o.id = ?`, orderId);
+  const s = settings();
+  const msg = MESSAGES[kind](o);
+  let sent = false;
+  try {
+    sent = await sendEmail({ to: o.email, name: o.name, ...msg, replyTo: s.email || undefined });
+    if (sent) console.log(`[e-mail] pedido ${o.code} (${kind}) enviado para ${o.email}`);
+  } catch (e) {
+    console.error(`[e-mail] pedido ${o.code} (${kind}) para ${o.email}:`, e.message);
+    addAlert(orderId, ALERTS[kind]);
+  }
+  // Cópia para a loja de cada pedido pago, no e-mail das configurações. Sai mesmo se a do cliente falhar.
+  if (storeCopy && kind === 'pago' && s.email) {
+    try {
+      await sendEmail({ to: s.email, subject: `Novo pedido pago: ${o.code} (${brl(o.total)})`, htmlBody: msg.htmlBody,
+        text: `Cliente: ${o.name}, ${o.email}\n${msg.text}` });
+    } catch (e) {
+      console.error(`[e-mail] cópia da loja, pedido ${o.code}:`, e.message);
+      addAlert(orderId, 'A cópia do pedido para o e-mail da loja não saiu.');
+    }
+  }
+  return sent;
+}
+
 // Manda o aviso de um momento do pedido ('pago' ou 'enviado'), uma vez só. Nunca derruba a loja.
 export async function notifyOrder(orderId, kind) {
   try {
     const claimed = run(`UPDATE orders SET emailed = emailed || ? WHERE id = ? AND instr(emailed, ?) = 0`, `${kind};`, orderId, `${kind};`);
     if (claimed.changes !== 1) return false;
-    const o = get(`SELECT o.*, (SELECT json_group_array(json_object('name', name, 'label', label, 'qty', qty, 'price', price))
-      FROM order_items WHERE order_id = o.id) AS items_json FROM orders o WHERE o.id = ?`, orderId);
-    const s = settings();
-    const sent = await sendEmail({ to: o.email, name: o.name, ...MESSAGES[kind](o), replyTo: s.email || undefined });
-    // Cópia para a loja de cada pedido pago, no e-mail das configurações.
-    if (kind === 'pago' && s.email) {
-      await sendEmail({ to: s.email, subject: `Novo pedido pago: ${o.code} (${brl(o.total)})`, ...(({ htmlBody, text }) => ({ htmlBody, text }))(MESSAGES.pago(o)) });
-    }
-    return sent;
+    return await deliver(orderId, kind);
   } catch (e) {
     console.error(`[e-mail] pedido ${orderId} (${kind}):`, e.message);
-    // Aparece no painel, para a loja avisar o cliente por outro caminho.
-    const note = kind === 'pago' ? 'O e-mail de confirmação não saiu. Avise o cliente pelo WhatsApp.' : 'O e-mail de envio não saiu. Mande o rastreio pelo WhatsApp.';
-    run(`UPDATE orders SET alert = CASE WHEN alert = '' THEN ? ELSE alert || ' ' || ? END WHERE id = ?`, note, note, orderId);
+    addAlert(orderId, ALERTS[kind]);
     return false;
   }
+}
+
+// Painel: manda de novo o último aviso do pedido só para o cliente (por exemplo, depois de corrigir o e-mail).
+export async function resendOrder(orderId) {
+  const o = get('SELECT status FROM orders WHERE id = ?', orderId);
+  const kind = ['enviado', 'entregue'].includes(o.status) ? 'enviado' : 'pago';
+  return deliver(orderId, kind, { storeCopy: false });
 }

@@ -781,7 +781,7 @@ test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, um
   let down = false;
   const brevo = createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
-    if (down) { res.writeHead(500); return res.end('{}'); }
+    if (down || raw.includes('"email":"falha@')) { res.writeHead(400); return res.end('{"message":"invalid"}'); }
     mails.push({ path: req.url, key: req.headers['api-key'], body: JSON.parse(raw) });
     res.writeHead(201, { 'Content-Type': 'application/json' }); res.end('{"messageId":"x"}');
   });
@@ -807,7 +807,8 @@ test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, um
     assert.equal(client.body.to[0].email, 'maria@example.com');
     assert.equal(client.body.sender.email, 'pedidos@liquidaprime.com.br');
     assert.equal(client.body.replyTo.email, 'loja@example.com');
-    assert.match(client.body.subject, /^Pedido LP-\w+ confirmado$/);
+    assert.match(client.body.subject, /^Pagamento aprovado: pedido LP-\w+$/);
+    assert.ok(client.body.htmlContent.includes('Número do pedido') && client.body.textContent.includes(client.body.subject.split(' ').pop()), 'número do pedido no corpo');
     assert.ok(client.body.htmlContent.includes(p.name.replace(/&/g, '&amp;')) && client.body.htmlContent.includes(`/pedido/${token}`));
     assert.equal(store.body.to[0].email, 'loja@example.com');
     assert.ok((await shop.call(url)).data.includes('Mandamos a confirmação para maria@example.com'));
@@ -818,6 +819,25 @@ test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, um
     assert.equal(mails.length, 3);
     assert.match(mails[2].body.subject, /enviado$/);
     assert.ok(mails[2].body.htmlContent.includes('BR&lt;123&gt;'), 'rastreio escapado');
+
+    // E-mail do cliente errado: a cópia da loja sai assim mesmo, o painel avisa, e dá para corrigir e reenviar.
+    const r3 = (await shop.call('/api/pedidos', 'POST', { ...customer, email: 'falha@example.com', method: 'pix', items: [{ v: v.id, q: 1 }] })).data;
+    await shop.call(`/api/pedido/${r3.url.split('/').pop()}/simular`, 'POST', {});
+    for (let i = 0; i < 50 && mails.length < 4; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(mails.length, 4);
+    assert.equal(mails[3].body.to[0].email, 'loja@example.com', 'cópia da loja sai mesmo com falha no cliente');
+    assert.ok(mails[3].body.textContent.includes('falha@example.com'));
+    let o3 = (await shop.call('/api/admin/pedidos')).data[0];
+    for (let i = 0; i < 50 && !o3.alert; i++) { await new Promise((r) => setTimeout(r, 20)); o3 = (await shop.call('/api/admin/pedidos')).data[0]; }
+    assert.match(o3.alert, /Reenviar e-mail/);
+    assert.equal((await shop.call(`/api/admin/pedidos/${o3.id}/reenviar`, 'POST', { email: 'nada' })).status, 400);
+    const re = await shop.call(`/api/admin/pedidos/${o3.id}/reenviar`, 'POST', { email: 'Certo@Example.com' });
+    assert.equal(re.status, 200);
+    assert.equal(re.data.email, 'certo@example.com');
+    assert.equal(re.data.alert, '');
+    assert.equal(mails.length, 5, 'reenvio vai só para o cliente');
+    assert.equal(mails[4].body.to[0].email, 'certo@example.com');
+    assert.match(mails[4].body.subject, /^Pagamento aprovado: pedido /);
 
     // Se o Brevo falhar, a loja segue e o painel avisa.
     down = true;
