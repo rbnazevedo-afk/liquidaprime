@@ -119,3 +119,7 @@ Visto e ok: sem rolagem lateral nas 5 larguras, um h1 por página, fotos com tam
 repetir, busca tolerante ("latafa" acha 23), filtros com "Ver X produtos", volta da lista no mesmo ponto.
 Fora de UX (avisar o Ruben): buscas por perfumes famosos que a loja não tem ("Dior Sauvage", "212", "One Million") dão zero.
 Ficou para depois: prateleiras com 3 perfumes deixam buraco na grade (não aconteceu no catálogo atual).
+
+**Ícone "Meus pedidos" no topo (25/12/2026, pedido do Ruben):** caixa ao lado de Favoritos e Carrinho, também no celular, leva a `/rastrear`
+(antes, no celular, só o link do rodapé). No celular a busca em repouso mostra só "Buscar"; ao tocar nela, os ícones saem e ela ocupa a linha.
+Não esconder de novo. Área com login e histórico completo: ideia para depois, não pedida.

@@ -350,7 +350,7 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   body:has(.buybar) { padding-bottom: 4.5rem; }
   body:has(.buybar.on) .toast { bottom: 5.5rem; }
 }
-/* Celular compacto (pedido do Ruben, 17/12): topo de uma linha só (logo pequeno, busca e carrinho),
+/* Celular compacto (pedido do Ruben, 17/12): topo de uma linha só (logo pequeno, busca, pedidos, favoritos e carrinho),
    que acompanha a rolagem; ao rolar, o menu some e fica só a linha da busca. Produtos já na primeira tela. */
 @media (max-width: 900px) {
   .notice { font-size: .75rem; padding: .25rem 1rem; }
@@ -361,7 +361,6 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .search input { padding-inline: .625rem; font-size: 1rem; }
   .search button { width: 2.75rem; }
   .actions { gap: 0; margin-right: -.5rem; }
-  .actions a[href="/rastrear"] { display: none; }
   .cats a { padding-block: .625rem; min-height: 2.75rem; display: flex; align-items: center; }
   .top.encolhido .cats { display: none; }
   .hero { background: #fff; }
@@ -382,6 +381,18 @@ th, td { text-align: left; padding: .625rem .5rem .625rem 0; border-bottom: 1px 
   .card .ml, .card .terms, .card .price small { font-size: .8125rem; }
   .card .price strong { font-size: 1.5rem; }
 }
+/* Celular estreito: com três ícones no topo a busca encolhe; ao tocar nela, os ícones saem e ela ocupa a linha.
+   A volta espera um instante para o toque na lupa não errar o alvo. */
+@media (max-width: 600px) {
+  .top-row { gap: .375rem; }
+  .search input { padding-inline: .5rem; }
+  .actions { max-width: 8.25rem; overflow: hidden; transition: max-width 0s .25s; }
+  .search:focus-within + .actions { max-width: 0; margin-left: -.375rem; margin-right: 0; transition: none; }
+}
+@media (max-width: 420px) {
+  .search input:not(:focus)::placeholder { word-spacing: 10rem; } /* mostra só "Buscar", sem cortar palavra */
+}
+@media (max-width: 350px) { .actions a { width: 2.25rem; } }
 @media (max-width: 900px) {
   /* Celular: barra "Filtros | Ordenar" que acompanha a rolagem e painel que sobe de baixo. */
   .list { padding-top: 1.25rem; }
