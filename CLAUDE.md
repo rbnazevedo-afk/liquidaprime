@@ -49,6 +49,7 @@ e aqui fica só a referência.
 | `src/pages.js` | HTML das páginas da vitrine (renderizado no servidor) |
 | `src/orders.js` | Carrinho, frete, cupons, pedidos, estoque, expiração |
 | `src/email.js` | E-mails ao cliente pelo Brevo: pedido pago (cópia para a loja) e pedido enviado, uma vez só (`orders.emailed`) |
+| `src/email-valido.js` | Confere o e-mail na compra: formato, domínio que recebe e-mail (DNS) e sugestão para erro de digitação; consulta que falha não barra a compra |
 | `src/frete.js` | Cotação no SuperFrete (PAC, SEDEX, Mini Envios), peso = ml, caixa ou envelope |
 | `src/homologacao.js` | Arquivo para homologação do PagBank: Pix e Checkout no sandbox (`PAGBANK_SANDBOX_TOKEN`), pedidos e respostas sem token, baixado no Resumo do painel; com `?ambiente=producao`, as mesmas chamadas com o token real (evidência do erro para o suporte) |
 | `src/payments.js` | PagBank: Pix direto (QR na loja) e cartão via Checkout PagBank, assinatura do aviso |
@@ -101,6 +102,8 @@ e aqui fica só a referência.
   texto sai comprimido (brotli/gzip) e JS/CSS têm `?v=` para cache de um ano. Ao mudar `public/`, reinicie a loja.
 - **Textos legais** (trocas, privacidade, termos): em `infoPage` de `src/pages.js`, puxam razão social, CNPJ, endereço e e-mail das configurações. Ao mudar, atualize `LEGAL_UPDATED`. Pontos em aberto (decants na Anvisa, importados, fotos das marcas): ver com contador ou advogado.
 - **Erro na compra:** no carrinho e no checkout, qualquer erro mostra o botão "Compre pelo WhatsApp" (`data-wa-btn`), já com itens e aviso escritos (pedido do Ruben, 17/12).
+- **Conferência antes de pagar (25/12/2026, pedido do Ruben):** no checkout, "Conferir meus dados" valida e troca o formulário por um resumo com alerta
+  (`data-review`, `setStep` em `loja.js`); o pedido só é criado no segundo botão. "Alterar" e o voltar do navegador reabrem o formulário preenchido.
 - **Faixa de promoções (19/12/2026):** perfumes escolhidos no painel (`products.promo` = posição, `promo_until` = fim, `promo_back` = preços de antes)
   aparecem logo abaixo do título da home, numa fileira que se arrasta (não gira sozinha). No fim da data, `endPromos` (db.js) tira da faixa e volta os preços.
   Sem nenhum escolhido, fica a prateleira Ofertas automática. Página `/promocoes`; título em `promo_title` nas configurações.

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { join, extname } from 'node:path';
 import { all, get, run, settings, categories, listProducts, productBy, brands, families, endPromos, UPLOAD_DIR } from './db.js';
+import { checkEmail } from './email-valido.js';
 import { UserError, rateLimit, normalize, slugify } from './util.js';
 import * as pages from './pages.js';
 import { quote, createOrder, shippingFor, orderByToken, itemsOf, markPaid, syncOrder, paymentNotice, expireOrders } from './orders.js';
@@ -103,6 +104,10 @@ const shopApi = [
     const found = new Map(listProducts({ ids, limit: 48 }).items.map((p) => [p.id, p]));
     const items = ids.map((i) => found.get(i)).filter(Boolean);
     return { ids: items.map((p) => p.id), html: String(pages.grid(items)) };
+  }],
+  ['POST', /^\/api\/email$/, ({ body, ip }) => {
+    rateLimit(`email:${ip}`, 40, 10 * 60_000);
+    return checkEmail(body.email);
   }],
   ['POST', /^\/api\/pedidos$/, async ({ body, ip }) => {
     rateLimit(`pedido:${ip}`, 12, 10 * 60_000);

@@ -3,12 +3,14 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
+import { createSocket } from 'node:dgram';
 import { createHash, createHmac } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
+import { checkEmail, domainReceives, suggestDomain } from '../src/email-valido.js';
 
 const SERVER = join(import.meta.dirname, '..', 'src', 'server.js');
 const running = [];
@@ -16,13 +18,22 @@ const dirs = [];
 const TOKEN = 'token-de-teste';
 const PASSWORD = 'senha-so-de-teste';
 
+// DNS falso: domínios com "inexistente" não existem; os outros dão falha de consulta (que não pode barrar a compra).
+const dnsServer = createSocket('udp4');
+dnsServer.on('message', (msg, from) => {
+  const res = Buffer.from(msg);
+  res[2] = 0x81;
+  res[3] = msg.includes('inexistente') ? 0x83 : 0x82;
+  dnsServer.send(res, from.port, from.address);
+});
+
 async function startShop(env = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'loja-teste-'));
   dirs.push(dir);
   const port = 20000 + Math.floor(Math.random() * 30000);
   const clean = { ...process.env };
   for (const k of ['PAGBANK_TOKEN', 'PAGBANK_SANDBOX', 'SUPERFRETE_TOKEN', 'SUPERFRETE_SANDBOX', 'SUPERFRETE_API_URL', 'BASE_URL', 'NODE_ENV', 'TRUST_PROXY', 'BREVO_API_KEY', 'BREVO_API_URL', 'EMAIL_FROM']) delete clean[k];
-  const child = spawn(process.execPath, [SERVER], { env: { ...clean, DATA_DIR: dir, PORT: String(port), ...env } });
+  const child = spawn(process.execPath, [SERVER], { env: { ...clean, DATA_DIR: dir, PORT: String(port), EMAIL_DNS: `127.0.0.1:${dnsServer.address().port}`, ...env } });
   running.push(child);
   let log = '';
   await new Promise((ok, no) => {
@@ -92,6 +103,7 @@ before(async () => {
     if (kind === 'orders' && pb.orders.has(id)) return send(pb.orders.get(id));
     return send({ error_messages: [{ code: 'NOT_FOUND' }] }, 404);
   });
+  await new Promise((r) => dnsServer.bind(0, '127.0.0.1', r));
   await new Promise((r) => pbServer.listen(0, '127.0.0.1', r));
   pb.url = `http://127.0.0.1:${pbServer.address().port}`;
   [demo, live] = await Promise.all([
@@ -105,6 +117,7 @@ before(async () => {
 after(() => {
   running.forEach((c) => c.kill());
   pbServer.close();
+  dnsServer.close();
   setTimeout(() => dirs.forEach((d) => { try { rmSync(d, { recursive: true, force: true }); } catch { /* o Windows pode segurar o arquivo */ } }), 300);
 });
 
@@ -983,6 +996,38 @@ test('checkout: CEP primeiro, endereço para conferir e complemento atrás de li
   assert.match(page, /Celular com DDD <small>para avisos da entrega<\/small>/);
   assert.match(page, /CPF <small>exigido para o pagamento<\/small>/);
   for (const n of ['name', 'email', 'phone', 'cpf', 'cep', 'street', 'number', 'complement', 'district', 'city']) assert.ok(at(n) > 0, `campo ${n} continua no formulário`);
+});
+
+test('checkout: etapa de conferência com alerta antes de pagar', async () => {
+  const shop = await startShop();
+  const page = (await shop.call('/checkout')).data;
+  assert.match(page, /data-review hidden>\s*<div class="alerta" role="note"><b>Confira tudo antes de pagar<\/b>/);
+  assert.match(page, /type="submit">Conferir meus dados<\/button>/, 'o primeiro botão leva à conferência, não ao pagamento');
+});
+
+test('checkout: e-mail que não existe é recusado, com sugestão para erro de digitação', async () => {
+  const shop = await startShop(); // separada, para não gastar o limite de pedidos dos outros testes
+  const items = [{ v: 1, q: 1 }];
+  const r = await shop.call('/api/pedidos', 'POST', { ...customer, email: 'maria@inexistente.com.br', method: 'pix', items });
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /não existe ou não recebe e-mails/);
+  const ask = async (email) => (await shop.call('/api/email', 'POST', { email })).data;
+  assert.equal((await ask('maria@inexistente.com.br')).ok, false);
+  assert.deepEqual(await ask('maria@empresa.com.br'), { ok: true, suggestion: '' }, 'consulta que falha não barra a compra');
+  assert.deepEqual(await ask('Maria@Hotmial.com'), { ok: true, suggestion: 'maria@hotmail.com' });
+  for (const bad of ['', 'maria', 'maria@gmail', 'maria@@gmail.com', 'maria..silva@gmail.com', 'joão@gmail.com', 'maria@gmail,com', 'maria@gmail.com.']) assert.equal((await checkEmail(bad)).ok, false, bad);
+  for (const good of ['maria.silva+loja@gmail.com', 'rbn_a@hotmail.com']) assert.deepEqual(await checkEmail(good), { ok: true, suggestion: '' });
+  for (const [typed, want] of [['gmial.com', 'gmail.com'], ['gmail.con', 'gmail.com'], ['gmail.com.br', 'gmail.com'], ['outlok.com', 'outlook.com'], ['mail.com', ''], ['liquidaprime.com.br', '']]) assert.equal(suggestDomain(typed), want, typed);
+});
+
+test('e-mail: domínio que recebe, que não recebe e consulta sem resposta', async () => {
+  const fake = (zones) => {
+    const q = (type) => async (name) => { const v = zones[name]; if (typeof v === 'string' || !v) throw Object.assign(new Error(), { code: v || 'ENOTFOUND' }); if (!v[type]) throw Object.assign(new Error(), { code: 'ENODATA' }); return v[type]; };
+    return { resolveMx: q('mx'), resolve4: q('a'), resolve6: q('aaaa') };
+  };
+  const net = { 'gmail.com': { mx: [{ exchange: 'x.google.com' }] }, 'so-site.com': { a: ['1.2.3.4'] }, 'nulo.com': { mx: [{ exchange: '' }] }, 'vazio.com': {}, 'lento.com': 'ETIMEOUT' };
+  for (const [d, want] of [['gmail.com', true], ['so-site.com', true], ['nulo.com', false], ['vazio.com', false], ['nada.com', false], ['lento.com', null]]) assert.equal(await domainReceives(d, fake(net)), want, d);
+  assert.equal(await domainReceives('nada.com', fake({})), null, 'se nem o gmail aparece, a falha é da consulta');
 });
 
 test('vitrine: textos curtos no tom das redes', async () => {

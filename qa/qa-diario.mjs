@@ -275,6 +275,13 @@ try {
     await check('Pix: pedido de teste gera o QR Code do PagBank (sem pagar)', async () => {
       await page.locator('form.co input[name=method][value=pix]').check({ force: true });
       await page.click('form.co button[type=submit]');
+      // Etapa de conferência: os dados digitados aparecem na tela e o pedido só nasce no segundo botão.
+      await page.waitForFunction(() => document.querySelector('[data-review]')?.hidden === false || (document.querySelector('form.co .form-err')?.textContent ?? '').trim(), null, { timeout: 10000 });
+      if (await page.locator('[data-review]').isVisible()) {
+        must((await page.textContent('[data-review]')).includes(QA_EMAIL), 'a conferência não mostra o e-mail digitado');
+        await shot(page, '04-conferencia');
+        await page.click('form.co button[type=submit]');
+      }
       // Ou a loja vai para a página do pedido, ou mostra o erro na própria tela de pagamento.
       await page.waitForFunction(() => location.pathname.startsWith('/pedido/') || (document.querySelector('form.co .form-err')?.textContent ?? '').trim(), null, { timeout: 30000 });
       if (!page.url().includes('/pedido/')) {

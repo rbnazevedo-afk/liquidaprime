@@ -442,12 +442,17 @@ export function checkoutPage() {
   const s = settings();
   const field = (name, label, attrs, cls = '', hint = '') => html`<label class="${cls}"><span>${label}${hint && html` <small>${hint}</small>`}</span><input name="${name}" ${raw(attrs)}></label>`;
   return layout({ title: 'Finalizar compra', path: '/checkout', noindex: true, bare: true, body: html`<div class="wrap checkout" data-checkout>
-<h1>Finalizar compra</h1>
+<h1 tabindex="-1" data-co-title>Finalizar compra</h1>
 <form class="co" novalidate>
-  <div class="co-main">
+  <div class="co-main" data-review hidden>
+    <div class="alerta" role="note"><b>Confira tudo antes de pagar</b><p>Um dado errado pode travar o pagamento, atrasar a entrega ou deixar você sem os avisos do pedido.</p></div>
+    <div data-review-body></div>
+  </div>
+  <div class="co-main" data-fill>
     <section><h2>Seus dados</h2><div class="fields">
       ${field('name', 'Nome completo', 'required autocomplete="name" maxlength="100"', 'w2')}
-      ${field('email', 'E-mail', 'type="email" required autocomplete="email" maxlength="120"', '', 'para avisos da entrega')}
+      <div>${field('email', 'E-mail', 'type="email" required autocomplete="email" maxlength="120" aria-describedby="email-tip"', '', 'para avisos da entrega')}
+        <div class="tip" id="email-tip" data-email-tip aria-live="polite"></div></div>
       ${field('phone', 'Celular com DDD', 'type="tel" required autocomplete="tel-national" inputmode="tel" maxlength="16" data-mask="phone"', '', 'para avisos da entrega')}
       ${field('cpf', 'CPF', 'required inputmode="numeric" maxlength="14" data-mask="cpf"', '', 'exigido para o pagamento')}
     </div></section>
@@ -469,7 +474,7 @@ export function checkoutPage() {
     </div></section>
   </div>
   <aside class="sum"><h2>Resumo</h2><div data-sum></div>
-    <p class="form-err" role="alert"></p>${waHelp()}<button class="btn gold" type="submit">Pagar com Pix</button>
+    <p class="form-err" role="alert"></p>${waHelp()}<button class="btn gold" type="submit">Conferir meus dados</button>
     <p class="fine">Ao continuar, você aceita os <a href="/termos">termos de uso</a> e a <a href="/privacidade">política de privacidade</a>.</p></aside>
 </form></div>` });
 }

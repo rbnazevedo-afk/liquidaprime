@@ -320,6 +320,15 @@ if (cartPage) {
 }
 
 // ---------- Finalização ----------
+const validCPF = (value) => {
+  const c = digits(value);
+  if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  return [9, 10].every((len) => {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Number(c[i]) * (len + 1 - i);
+    return ((sum * 10) % 11) % 10 === Number(c[len]);
+  });
+};
 const checkout = $('[data-checkout]');
 if (checkout) {
   const form = $('form', checkout);
@@ -344,8 +353,57 @@ if (checkout) {
         + (q.shipping ? `<p class="fine">${q.shipping.name ? `${esc(q.shipping.name)}: entrega` : 'Entrega'} em até ${q.shipping.days} dias úteis depois da aprovação.</p>` : '')
         + (q.coupon?.error ? `<p class="err">Cupom ${esc(q.coupon.code)}: ${esc(q.coupon.error)}</p>` : '');
     } catch (e) { fail(e.message); }
-    btn.textContent = payMethod() === 'pix' ? 'Pagar com Pix' : 'Pagar com cartão';
+    drawStep();
   };
+  // Conferência antes de pagar: a mesma página troca o formulário por um resumo dos dados com alerta.
+  // O pedido só é criado no segundo botão. "Voltar" do celular leva de volta ao formulário.
+  const title = $('[data-co-title]', checkout);
+  const review = $('[data-review]', form);
+  const fill = $('[data-fill]', form);
+  let reviewing = false;
+  const drawStep = () => {
+    const pix = payMethod() === 'pix';
+    btn.textContent = !reviewing ? 'Conferir meus dados' : pix ? 'Está certo, pagar com Pix' : 'Está certo, pagar com cartão';
+    if (!reviewing) return;
+    const val = (n) => esc(field(n).value.trim());
+    const phone = digits(field('phone').value).replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+    const cpf = digits(field('cpf').value).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+    const cep = digits(field('cep').value).replace(/^(\d{5})(\d{3})$/, '$1-$2');
+    const s = quote?.shipping;
+    const block = (head, go, body) => `<section><div class="rev-h"><h2>${head}</h2><button type="button" class="link" data-go="${go}" aria-label="Alterar ${head.toLowerCase()}">Alterar</button></div>${body}</section>`;
+    const row = (label, value, hint = '') => `<div><dt>${label}</dt><dd>${value}${hint && `<small>${hint}</small>`}</dd></div>`;
+    $('[data-review-body]', review).innerHTML = block('Seus dados', 'name', `<dl class="rev">
+        ${row('Nome', val('name'))}
+        ${row('E-mail', `<b>${val('email')}</b>`, 'Confira letra por letra: a confirmação do pagamento vai para este e-mail.')}
+        ${row('Celular', phone)}${row('CPF', cpf)}</dl>`)
+      + block('Entrega', 'cep', `<dl class="rev">
+        ${row('Endereço', `${val('street')}, <b>${val('number')}</b>${val('complement') && `, ${val('complement')}`}<br>${val('district')}, ${val('city')}${s?.uf ? `/${esc(s.uf)}` : ''}`, val('complement') ? '' : 'Sem complemento. Mora em apartamento? Toque em Alterar e informe.')}
+        ${row('CEP', cep)}
+        ${s ? row('Envio', `${s.name ? `${esc(s.name)}, até` : 'Até'} ${s.days} dias úteis depois da aprovação`) : ''}</dl>`)
+      + block('Pagamento', 'method', `<dl class="rev">${row('Forma', pix ? 'Pix' : 'Cartão de crédito, no site do PagBank')}</dl>`);
+  };
+  const setStep = (on, focusOn = title) => {
+    reviewing = on;
+    review.hidden = !on;
+    fill.hidden = on;
+    title.textContent = on ? 'Confira seus dados' : 'Finalizar compra';
+    err.textContent = '';
+    waHide(checkout);
+    drawStep();
+    if (focusOn === title) scrollTo({ top: 0, behavior: 'instant' });
+    focusOn.focus({ preventScroll: focusOn === title });
+  };
+  let goTo;
+  addEventListener('popstate', () => {
+    if (reviewing && !btn.disabled) setStep(false, goTo);
+    goTo = undefined;
+  });
+  review.addEventListener('click', (e) => {
+    const go = e.target.dataset.go;
+    if (!go || btn.disabled) return;
+    goTo = go === 'method' ? $('input[name=method]:checked', form) : field(go);
+    history.back();
+  });
   // Endereço pelo CEP: rua, bairro e cidade aparecem prontos numa linha para conferir, com "Alterar".
   // Se o CEP não for achado (ou o ViaCEP não responder), as caixas abrem para digitar.
   const addr = $('[data-addr]', form);
@@ -390,17 +448,70 @@ if (checkout) {
   form.addEventListener('input', (e) => e.target.removeAttribute('aria-invalid'));
   if (field('cep').value) lookup(); else refresh();
 
+  // E-mail: a loja confere se o endereço existe mesmo (domínio que recebe e-mail) e sugere a correção de erro comum.
+  // Se a consulta falhar, não atrapalha a compra.
+  const tip = $('[data-email-tip]', form);
+  const emailOk = new Set(); // e-mails que a pessoa disse estarem certos
+  const checks = new Map();
+  const mailValue = () => field('email').value.trim().toLowerCase();
+  const checkMail = async () => {
+    const mail = mailValue();
+    if (!checks.has(mail)) checks.set(mail, api('/api/email', { email: mail }).catch(() => { checks.delete(mail); return { ok: true }; }));
+    const r = await checks.get(mail);
+    if (mail !== mailValue()) return checkMail();
+    const doubt = Boolean(r.suggestion) && !emailOk.has(mail);
+    if (!r.ok) field('email').setAttribute('aria-invalid', 'true');
+    tip.innerHTML = r.ok && !doubt ? '' : `<p>${r.ok ? '' : `${esc(r.error)} `}${r.suggestion ? `Você quis dizer <b>${esc(r.suggestion)}</b>?` : ''}</p>${r.suggestion ? `<button type="button" class="link" data-use="${esc(r.suggestion)}">Usar este</button>` : ''}${r.ok ? ' <button type="button" class="link" data-keep>O meu está certo</button>' : ''}`;
+    return r.ok && !doubt ? '' : r.ok ? 'Confira o e-mail antes de continuar.' : r.error;
+  };
+  field('email').addEventListener('input', () => { tip.innerHTML = ''; });
+  field('email').addEventListener('change', () => { if (mailValue()) checkMail(); });
+  tip.addEventListener('click', (e) => {
+    if (e.target.dataset.use) field('email').value = e.target.dataset.use;
+    else if ('keep' in e.target.dataset) emailOk.add(mailValue());
+    else return;
+    tip.innerHTML = '';
+    err.textContent = '';
+    waHide(checkout);
+    field('email').removeAttribute('aria-invalid');
+    field('email').focus();
+  });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (btn.disabled) return;
     err.textContent = '';
     waHide(checkout);
     const bad = $$('input', form).filter((i) => !i.checkValidity());
     bad.forEach((i) => i.setAttribute('aria-invalid', 'true'));
     if (bad.some((i) => addrFields.contains(i))) showAddr('');
     if (bad.length) { fail('Preencha os campos marcados em vermelho.'); bad[0].focus(); return; }
+    // Mesmas regras do servidor, para o erro aparecer antes da conferência.
+    const wrong = [
+      ['name', /\S+\s+\S+/.test(field('name').value.trim()), 'Informe nome e sobrenome de quem vai receber.'],
+      ['email', /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(field('email').value.trim()), 'Confira o e-mail: ele parece incompleto.'],
+      ['phone', /^\d{10,11}$/.test(digits(field('phone').value)), 'Informe o celular com DDD.'],
+      ['cpf', validCPF(field('cpf').value), 'Confira o CPF: os números não batem.'],
+    ].find(([, ok]) => !ok);
+    if (wrong) {
+      fail(wrong[2]);
+      field(wrong[0]).setAttribute('aria-invalid', 'true');
+      field(wrong[0]).focus();
+      return;
+    }
     if (!quote?.shipping) { fail('Confira o CEP: não conseguimos calcular o frete.'); field('cep').focus(); return; }
+    if (!reviewing) {
+      btn.disabled = true;
+      btn.textContent = 'Conferindo o e-mail';
+      const problem = await checkMail();
+      btn.disabled = false;
+      drawStep();
+      if (problem) { fail(problem); field('email').focus(); return; }
+      history.pushState({ conferir: 1 }, '');
+      setStep(true);
+      return;
+    }
     btn.disabled = true;
-    const label = btn.textContent;
     btn.textContent = 'Criando seu pedido';
     const data = Object.fromEntries(new FormData(form));
     try {
@@ -412,7 +523,6 @@ if (checkout) {
       await refresh();
       fail(ex.message);
       btn.disabled = false;
-      btn.textContent = label;
     }
   });
 }

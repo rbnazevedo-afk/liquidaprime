@@ -243,6 +243,20 @@ input[type=radio], input[type=checkbox] { accent-color: #000; width: 1.125rem; h
 .pay b, .pay small { display: block; }
 .pay small { font-size: 1rem; color: var(--soft); }
 .pay input { margin-top: .25rem; flex: none; }
+/* Conferência dos dados antes de pagar */
+.tip:not(:empty) { margin-top: .375rem; }
+.tip p { color: var(--red); font-weight: 600; overflow-wrap: anywhere; }
+.tip .link { min-height: 2.75rem; margin-right: 1rem; font-weight: 600; }
+[data-co-title]:focus { outline: none; }
+.alerta { border: 2px solid var(--gold); background: #fff8e6; border-radius: 4px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; }
+.alerta b { font-size: 1.1875rem; }
+.alerta p { margin-top: .25rem; }
+.rev-h { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--line); }
+.rev-h .link { min-height: 2.75rem; font-weight: 600; }
+.rev > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1rem; padding-top: .75rem; }
+.rev dt { color: var(--soft); }
+.rev dd { overflow-wrap: anywhere; }
+.rev small { display: block; font-size: .9375rem; color: var(--gold-dark); font-weight: 600; }
 
 /* Pedido */
 .order h1 { margin-bottom: .5rem; }
