@@ -825,6 +825,7 @@ test('e-mail pelo Brevo: confirmação ao pagar, aviso de envio com rastreio, um
     assert.ok(client.body.htmlContent.includes(p.name.replace(/&/g, '&amp;')) && client.body.htmlContent.includes(`/pedido/${token}`));
     assert.equal(store.body.to[0].email, 'loja@example.com');
     assert.ok((await shop.call(url)).data.includes('Mandamos a confirmação para maria@example.com'));
+    assert.ok((await shop.call(url)).data.includes('Olhe o lixo eletrônico'), 'aviso para olhar o lixo eletrônico');
 
     const o = (await shop.call('/api/admin/pedidos')).data[0];
     await shop.call(`/api/admin/pedidos/${o.id}/enviar`, 'POST', { tracking: 'BR<123>' });
