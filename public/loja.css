@@ -45,8 +45,9 @@ h2 { font-size: 2rem; }
 .btn.wa:hover { background: #3fe07c; }
 .btn.wa[hidden] { display: none; }
 .cart > .btn.wa { margin-bottom: 1.25rem; }
-/* Enquanto o carrinho carrega: mesmo espaço do topo da lista e rodapé fora da tela, para a página não pular quando os produtos aparecem. */
-.cart .loading { margin-top: 1.5rem; min-height: 100vh; }
+/* Enquanto o carrinho carrega: o aviso ocupa o espaço do "carrinho vazio" e a margem da lista fica dentro da caixa, para a página não pular. */
+.cart [data-cart-body] { display: flow-root; }
+.cart .loading { min-height: 100vh; }
 
 /* Topo */
 .top { background: #000; color: #fff; position: sticky; top: 0; z-index: 20; }
